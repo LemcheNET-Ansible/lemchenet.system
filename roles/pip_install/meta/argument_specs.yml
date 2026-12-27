@@ -1,0 +1,6 @@
+---
+argument_specs:
+  main:
+    short_description: Install pip for the system Python
+    description: Installs the packages C(python3-pip) and C(python3-dateutil). It has no variables.
+    options: {}

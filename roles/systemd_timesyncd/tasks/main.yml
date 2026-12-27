@@ -1,0 +1,18 @@
+---
+- name: Install and configure systemd-timesyncd
+  become: true
+  block:
+    - name: Install systemd-timesyncd packages
+      ansible.builtin.apt:
+        cache_valid_time: 3600
+        name: systemd-timesyncd
+        update_cache: true
+
+    - name: Update /etc/systemd/timesyncd.conf
+      ansible.builtin.template:
+        src: timesyncd.conf.j2
+        dest: /etc/systemd/timesyncd.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart systemd-timesyncd

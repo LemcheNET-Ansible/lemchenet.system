@@ -18,11 +18,33 @@ ansible-galaxy collection install -r requirements.yml
 
 ## Content
 
-Nothing yet.
+| Role | What it does | Variables |
+| :-- | :-- | :-- |
+| `pip_install` | Installs `python3-pip` and `python3-dateutil` | None |
+| `pip_uninstall` | Removes them, and every package that depends on them | None |
+| `systemd_timesyncd` | Installs systemd-timesyncd and sets its time servers | `systemd_timesyncd_servers`, `systemd_timesyncd_fallback_servers` |
+
+`ansible-doc -t role lemchenet.system.<role>` describes the variables.
+
+```yaml
+- hosts: all
+  roles:
+    - role: lemchenet.system.systemd_timesyncd
+      vars:
+        systemd_timesyncd_servers: [ntp.example.com]
+```
 
 ## Status
 
-Nothing is released or tested yet.
+Nothing is released yet.
+
+Tested on 27 December 2026: `make test` with ansible-core 2.22.1 and the oldest supported version,
+2.20, and `make integration`, which applies each role in an Ubuntu 24.04 container and checks the
+result.
+
+Not tested: other Ubuntu versions, Debian, a real host, and whether systemd-timesyncd synchronises
+the clock. It cannot run in a container, so the test checks its settings and that the role restarts
+it.
 
 ## Licence
 

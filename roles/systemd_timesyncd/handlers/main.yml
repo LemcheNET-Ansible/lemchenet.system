@@ -1,0 +1,6 @@
+---
+- name: Restart systemd-timesyncd
+  ansible.builtin.systemd:
+    service: systemd-timesyncd
+    state: restarted
+  become: true
