@@ -6,15 +6,15 @@ argument_specs:
       - Installs the package C(systemd-timesyncd) and writes C(/etc/systemd/timesyncd.conf).
       - Restarts the service when the file changes.
     options:
-      systemd_timesyncd_servers:
+      systemd_timesyncd_install_servers:
         type: list
         elements: str
         default: []
         description:
           - Time servers to use.
           - When empty, systemd-timesyncd uses the servers it gets from the network, or else
-            O(systemd_timesyncd_fallback_servers).
-      systemd_timesyncd_fallback_servers:
+            O(systemd_timesyncd_install_fallback_servers).
+      systemd_timesyncd_install_fallback_servers:
         type: list
         elements: str
         default: [pool.ntp.org]

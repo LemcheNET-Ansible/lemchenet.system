@@ -12,8 +12,8 @@
 # See timesyncd.conf(5) for details.
 
 [Time]
-NTP={{ systemd_timesyncd_servers | join(' ') }}
-FallbackNTP={{ systemd_timesyncd_fallback_servers | join(' ') }}
+NTP={{ systemd_timesyncd_install_servers | join(' ') }}
+FallbackNTP={{ systemd_timesyncd_install_fallback_servers | join(' ') }}
 #RootDistanceMaxSec=5
 #PollIntervalMinSec=32
 #PollIntervalMaxSec=2048
