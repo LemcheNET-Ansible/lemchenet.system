@@ -1,3 +1,10 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/LemcheNET-Ansible/.github/main/brand/lockup-dark.svg">
+    <img src="https://raw.githubusercontent.com/LemcheNET-Ansible/.github/main/brand/lockup.svg" alt="Lemche.NET Ansible" height="120">
+  </picture>
+</p>
+
 # lemchenet.system
 
 Roles and plugins for basic Linux system configuration
