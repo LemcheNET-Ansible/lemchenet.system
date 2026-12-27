@@ -1,0 +1,8 @@
+---
+profile: production
+exclude_paths:
+  - .github/
+  - changelogs/changelog.yaml  # generated
+# ansible-lint does not know every ansible-core version the minimum allows yet.
+supported_ansible_also:
+  - "2.20.0"

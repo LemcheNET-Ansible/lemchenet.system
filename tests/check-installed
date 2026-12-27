@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Usage: tests/check-installed <namespace.name>, with ANSIBLE_COLLECTIONS_PATH set.
+# Every role and plugin of the installed collection must have documentation ansible-doc can read.
+set -euo pipefail
+collection=$1
+root=$ANSIBLE_COLLECTIONS_PATH/ansible_collections/${collection/.//}
+[ -f "$root/MANIFEST.json" ]
+for role in "$root"/roles/*/; do
+  [ -d "$role" ] || continue
+  name=$(basename "$role")
+  ansible-doc -t role "$collection.$name" | grep -qi "$name" ||
+    { echo "Role $name has no meta/argument_specs.yml that ansible-doc can read." >&2; exit 1; }
+  echo "role    $collection.$name"
+done
+for type in module filter lookup test inventory; do
+  dir=$root/plugins/$type
+  [ "$type" = module ] && dir=$root/plugins/modules
+  [ -d "$dir" ] || continue
+  names=$(ansible-doc -t "$type" --list "$collection" 2>/dev/null | awk '{print $1}')
+  [ -n "$names" ] || { echo "ansible-doc lists nothing in $dir." >&2; exit 1; }
+  while read -r name; do
+    ansible-doc -t "$type" "$name" >/dev/null
+    printf '%-7s %s\n' "$type" "$name"
+  done <<<"$names"
+done

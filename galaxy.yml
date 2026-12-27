@@ -1,0 +1,25 @@
+---
+namespace: lemchenet
+name: system
+version: 0.0.0
+readme: README.md
+authors:
+  - Valdemar Lemche (https://github.com/atterdag)
+description: Roles and plugins for basic Linux system configuration
+license:
+  - GPL-3.0-or-later
+tags: [linux]
+dependencies: {}
+repository: https://github.com/LemcheNET-Ansible/lemchenet.system
+issues: https://github.com/LemcheNET-Ansible/lemchenet.system/issues
+build_ignore:
+  - .ansible-lint
+  - .github
+  - .gitignore
+  - .work
+  - .yamllint
+  - Makefile
+  - changelogs/.plugin-cache.yaml
+  - changelogs/fragments
+  - requirements
+  - tests
