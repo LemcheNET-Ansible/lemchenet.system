@@ -9,7 +9,7 @@ Roles and plugins for basic Linux system configuration
 collections:
   - name: git+https://github.com/LemcheNET-Ansible/lemchenet.system.git
     type: git
-    version: v0.0.0  # a release tag
+    version: v0.1.0  # a release tag
 ```
 
 ```bash
@@ -36,7 +36,7 @@ ansible-galaxy collection install -r requirements.yml
 
 ## Status
 
-Nothing is released yet.
+Version 0.1.0 is the first release.
 
 Tested on 27 December 2026: `make test` with ansible-core 2.22.1 and the oldest supported version,
 2.20, and `make integration`, which applies each role in an Ubuntu 24.04 container and checks the
