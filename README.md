@@ -22,16 +22,16 @@ ansible-galaxy collection install -r requirements.yml
 | :-- | :-- | :-- |
 | `pip_install` | Installs `python3-pip` and `python3-dateutil` | None |
 | `pip_uninstall` | Removes them, and every package that depends on them | None |
-| `systemd_timesyncd` | Installs systemd-timesyncd and sets its time servers | `systemd_timesyncd_servers`, `systemd_timesyncd_fallback_servers` |
+| `systemd_timesyncd_install` | Installs systemd-timesyncd and sets its time servers | `systemd_timesyncd_install_servers`, `systemd_timesyncd_install_fallback_servers` |
 
 `ansible-doc -t role lemchenet.system.<role>` describes the variables.
 
 ```yaml
 - hosts: all
   roles:
-    - role: lemchenet.system.systemd_timesyncd
+    - role: lemchenet.system.systemd_timesyncd_install
       vars:
-        systemd_timesyncd_servers: [ntp.example.com]
+        systemd_timesyncd_install_servers: [ntp.example.com]
 ```
 
 ## Status

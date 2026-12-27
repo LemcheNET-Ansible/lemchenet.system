@@ -3,48 +3,48 @@
 # still records when it last checked that condition, which shows that the role restarted the unit.
 - name: Apply the role with its defaults
   ansible.builtin.include_role:
-    name: lemchenet.system.systemd_timesyncd
+    name: lemchenet.system.systemd_timesyncd_install
 
 - name: Restart the service now if the role asked for it
   ansible.builtin.meta: flush_handlers
 
 - name: Read the settings systemd uses
   ansible.builtin.command: systemd-analyze cat-config systemd/timesyncd.conf
-  register: role_systemd_timesyncd_default
+  register: role_systemd_timesyncd_install_default
   changed_when: false
 
 - name: Read when the service was last started
   ansible.builtin.systemd_service:
     name: systemd-timesyncd
-  register: role_systemd_timesyncd_before
+  register: role_systemd_timesyncd_install_before
 
 - name: Apply the role with other servers
   ansible.builtin.include_role:
-    name: lemchenet.system.systemd_timesyncd
+    name: lemchenet.system.systemd_timesyncd_install
   vars:
-    systemd_timesyncd_servers: [ntp1.example.com, ntp2.example.com]
-    systemd_timesyncd_fallback_servers: [ntp3.example.com]
+    systemd_timesyncd_install_servers: [ntp1.example.com, ntp2.example.com]
+    systemd_timesyncd_install_fallback_servers: [ntp3.example.com]
 
 - name: Restart the service now if the role asked for it
   ansible.builtin.meta: flush_handlers
 
 - name: Read the settings systemd uses
   ansible.builtin.command: systemd-analyze cat-config systemd/timesyncd.conf
-  register: role_systemd_timesyncd_changed
+  register: role_systemd_timesyncd_install_changed
   changed_when: false
 
 - name: Read when the service was last started
   ansible.builtin.systemd_service:
     name: systemd-timesyncd
-  register: role_systemd_timesyncd_after
+  register: role_systemd_timesyncd_install_after
 
 - name: Check the servers and the restart
   ansible.builtin.assert:
     that:
-      - "'NTP=' in role_systemd_timesyncd_default.stdout_lines"
-      - "'FallbackNTP=pool.ntp.org' in role_systemd_timesyncd_default.stdout_lines"
-      - "'NTP=ntp1.example.com ntp2.example.com' in role_systemd_timesyncd_changed.stdout_lines"
-      - "'FallbackNTP=ntp3.example.com' in role_systemd_timesyncd_changed.stdout_lines"
+      - "'NTP=' in role_systemd_timesyncd_install_default.stdout_lines"
+      - "'FallbackNTP=pool.ntp.org' in role_systemd_timesyncd_install_default.stdout_lines"
+      - "'NTP=ntp1.example.com ntp2.example.com' in role_systemd_timesyncd_install_changed.stdout_lines"
+      - "'FallbackNTP=ntp3.example.com' in role_systemd_timesyncd_install_changed.stdout_lines"
       - >-
-        role_systemd_timesyncd_after.status.ConditionTimestampMonotonic | int >
-        role_systemd_timesyncd_before.status.ConditionTimestampMonotonic | int
+        role_systemd_timesyncd_install_after.status.ConditionTimestampMonotonic | int >
+        role_systemd_timesyncd_install_before.status.ConditionTimestampMonotonic | int
