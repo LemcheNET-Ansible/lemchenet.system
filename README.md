@@ -16,7 +16,7 @@ Roles and plugins for basic Linux system configuration
 collections:
   - name: git+https://github.com/LemcheNET-Ansible/lemchenet.system.git
     type: git
-    version: v0.2.0  # a release tag
+    version: v0.3.0  # a release tag
 ```
 
 ```bash
@@ -48,7 +48,7 @@ ansible-galaxy collection install -r requirements.yml
 | `pip_uninstall` | Removes them, and every package that depends on them | None |
 | `proxy_client_install` | Sets the proxy for login shells and APT | `proxy_client_install_http`, `proxy_client_install_https`, `proxy_client_install_ftp`, `proxy_client_install_exceptions` |
 | `proxy_client_uninstall` | Removes those settings | None |
-| `rsyslog_install` | Installs rsyslog, and sends logs to another host or receives them | `rsyslog_install_server`, `rsyslog_install_port`, `rsyslog_install_receive`, `rsyslog_install_split_logs` |
+| `rsyslog_install` | Installs rsyslog, and sends logs to another host or receives them | `rsyslog_install_server`, `rsyslog_install_server_port`, `rsyslog_install_queue_size`, `rsyslog_install_port`, `rsyslog_install_receive`, `rsyslog_install_split_logs` |
 | `systemd_resolved_disable` | Replaces systemd-resolved with fixed DNS servers | `systemd_resolved_disable_servers` (required), `systemd_resolved_disable_search` |
 | `systemd_resolved_enable` | Uses systemd-resolved for DNS | None |
 | `systemd_timesyncd_install` | Installs systemd-timesyncd and sets its time servers | `systemd_timesyncd_install_servers`, `systemd_timesyncd_install_fallback_servers` |
@@ -66,7 +66,7 @@ ansible-galaxy collection install -r requirements.yml
 
 ## Status
 
-Version 0.2.0 has every role in the table. Version 0.1.0 had only the `pip` and `systemd_timesyncd` roles.
+Version 0.2.0 added every role in the table, except the `pip` and `systemd_timesyncd` roles, which came with 0.1.0. Version 0.3.0 lets a log receiver also send its own logs.
 
 Tested on 28 December 2026: `make test` with ansible-core 2.22.1 and the oldest supported version,
 2.20, and `make integration`, which applies each role in an Ubuntu 24.04 container and checks the

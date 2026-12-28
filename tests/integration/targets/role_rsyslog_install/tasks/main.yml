@@ -129,7 +129,7 @@
           --zone=internal --add-rich-rule=rule family="ipv4" source address="127.0.0.1" service name="syslog" accept
 
     - name: Start a log server that writes what it gets to a file
-      ansible.builtin.command:
+      ansible.builtin.command: &role_test_server
         argv:
           - systemd-run
           - --unit=role-test-server
@@ -138,10 +138,77 @@
           - |
             import socket
             server = socket.create_server(("127.0.0.1", 5515))
-            connection = server.accept()[0]
-            with open("/root/received", "wb", buffering=0) as received:
-                while data := connection.recv(4096):
-                    received.write(data)
+            with open("/root/received", "ab", buffering=0) as received:
+                while connection := server.accept()[0]:
+                    while data := connection.recv(4096):
+                        received.write(data)
+      changed_when: false
+
+    - name: Apply the role as a receiver that also sends
+      ansible.builtin.include_role:
+        name: lemchenet.system.rsyslog_install
+      vars:
+        rsyslog_install_receive: true
+        rsyslog_install_port: 5514
+        rsyslog_install_server: 127.0.0.1
+        rsyslog_install_server_port: 5515
+
+    - name: Restart rsyslog now if the role asked for it
+      ansible.builtin.meta: flush_handlers
+
+    # The received line goes first, so it would be at the server before the host's own line.
+    - name: Receive a line, then write one of its own until it arrives at the server
+      ansible.builtin.shell: >-
+        logger --tag role-test --server 127.0.0.1 --port 5514 --tcp RECEIVED_line; sleep 1;
+        logger OWN_line; sleep 1; grep OWN_line /root/received
+      register: role_rsyslog_install_own
+      until: role_rsyslog_install_own is success
+      retries: 10
+      delay: 1
+      changed_when: false
+
+    # Ansible logs its commands, so the text alone can also be in a line of the host's own.
+    - name: Look for the received line at the server and in the local log
+      ansible.builtin.command: "grep -cE 'role-test:? RECEIVED_line' {{ item }}"
+      register: role_rsyslog_install_received
+      failed_when: role_rsyslog_install_received.rc > 1
+      changed_when: false
+      loop: [/var/log/syslog, /root/received]
+
+    - name: Check that the received line was kept but not sent on
+      ansible.builtin.assert:
+        that:
+          - role_rsyslog_install_received.results[0].stdout | int > 0
+          - role_rsyslog_install_received.results[1].stdout | int == 0
+
+    - name: Stop the log server
+      ansible.builtin.systemd_service:
+        name: role-test-server
+        state: stopped
+
+    - name: Write a line while the server is away
+      ansible.builtin.command: logger WAITING_line
+      changed_when: false
+
+    - name: Wait for the line in the local log
+      ansible.builtin.command: grep WAITING_line /var/log/syslog
+      register: role_rsyslog_install_waiting
+      until: role_rsyslog_install_waiting is success
+      retries: 5
+      delay: 1
+      changed_when: false
+
+    - name: Start the log server again
+      ansible.builtin.command: *role_test_server
+      changed_when: false
+
+    # rsyslog tries again after 30 seconds.
+    - name: Wait for the line that was written while the server was away
+      ansible.builtin.command: grep WAITING_line /root/received
+      register: role_rsyslog_install_delivered
+      until: role_rsyslog_install_delivered is success
+      retries: 45
+      delay: 2
       changed_when: false
 
     - name: Apply the role as a sender
