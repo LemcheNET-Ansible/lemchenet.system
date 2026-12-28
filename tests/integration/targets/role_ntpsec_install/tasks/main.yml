@@ -1,0 +1,85 @@
+---
+# A container cannot set the clock. Programs in /usr/local, which come first in PATH, record what the
+# role asks for instead.
+- name: Test the role, then remove the recording programs
+  block:
+    - name: Record calls that set the clock, and be an hour behind
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+          case "$1" in
+          +%s) echo $(($(/usr/bin/date +%s) - $(cat /root/clock_behind))) ;;
+          --set=*) echo "date $1" >> /root/clock_calls ;;
+          *) exec /usr/bin/date "$@" ;;
+          esac
+        dest: /usr/local/bin/date
+        mode: "0755"
+
+    - name: Record calls of ntpdate, and fail the first time
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+          echo "ntpdate $*" >> /root/clock_calls
+          [ "$(grep -c ntpdate /root/clock_calls)" -gt 1 ]
+        dest: /usr/local/sbin/ntpdate
+        mode: "0755"
+
+    - name: Be an hour behind
+      ansible.builtin.copy:
+        content: "3600"
+        dest: /root/clock_behind
+        mode: "0644"
+
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: lemchenet.system.ntpsec_install
+      vars:
+        ntpsec_install_server: ntp.example.com
+
+    - name: Read the calls
+      ansible.builtin.slurp:
+        src: /root/clock_calls
+      register: role_ntpsec_install_behind
+
+    - name: Be on time
+      ansible.builtin.copy:
+        content: "0"
+        dest: /root/clock_behind
+        mode: "0644"
+
+    - name: Apply the role with its default server
+      ansible.builtin.include_role:
+        name: lemchenet.system.ntpsec_install
+
+    - name: Read the calls
+      ansible.builtin.slurp:
+        src: /root/clock_calls
+      register: role_ntpsec_install_on_time
+
+    - name: Show the command ntpdate-debian runs
+      ansible.builtin.command: ntpdate-debian -n
+      register: role_ntpsec_install_debian
+      changed_when: false
+
+    - name: Check the calls
+      ansible.builtin.assert:
+        that:
+          - behind | length == 3
+          - behind[0] is match('date --set=@[0-9]+$')
+          - (behind[0].split('@')[1] | int - now(fmt='%s') | int) | abs < 300
+          - behind[1:] == ['ntpdate ntp.example.com', 'ntpdate ntp.example.com']
+          - on_time[3:] == ['ntpdate pool.ntp.org']
+          - role_ntpsec_install_debian.stdout is search('ntpdig .*pool\.ntp\.org')
+      vars:
+        behind: "{{ (role_ntpsec_install_behind.content | b64decode).splitlines() }}"
+        on_time: "{{ (role_ntpsec_install_on_time.content | b64decode).splitlines() }}"
+  always:
+    - name: Remove the recording programs
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/local/bin/date
+        - /usr/local/sbin/ntpdate
+        - /root/clock_behind
+        - /root/clock_calls

@@ -1,0 +1,84 @@
+---
+- name: Configure the host
+  become: true
+  block:
+    - name: Install packages
+      ansible.builtin.apt:
+        name: "{{ linux_configure_packages + linux_configure_extra_packages }}"
+        cache_valid_time: 3600
+        update_cache: true
+
+    - name: Remove undesired packages
+      ansible.builtin.apt:
+        name: "{{ linux_configure_undesired_packages }}"
+        state: absent
+        purge: true
+      when: linux_configure_undesired_packages | length > 0
+
+    - name: Set the default editor
+      when: linux_configure_editor | length > 0
+      block:
+        - name: Read the default editor
+          ansible.builtin.command: update-alternatives --query editor
+          register: linux_configure_editor_query
+          changed_when: false
+          check_mode: false
+
+        - name: Change the default editor
+          ansible.builtin.command:
+            argv: [update-alternatives, --set, editor, "{{ linux_configure_editor }}"]
+          when: >-
+            'Status: manual' not in linux_configure_editor_query.stdout_lines
+            or 'Value: ' ~ linux_configure_editor not in linux_configure_editor_query.stdout_lines
+          changed_when: true
+
+    - name: Set the keyboard layout
+      when: linux_configure_keyboard_layout | length > 0
+      block:
+        - name: Install keyboard-configuration
+          ansible.builtin.apt:
+            name: keyboard-configuration
+            cache_valid_time: 3600
+            update_cache: true
+
+        - name: Change the keyboard layout
+          ansible.builtin.lineinfile:
+            path: /etc/default/keyboard
+            regexp: ^#?XKBLAYOUT=
+            line: XKBLAYOUT="{{ linux_configure_keyboard_layout }}"
+          notify: Reconfigure keyboard-configuration
+
+    # The files that timedatectl writes. It needs D-Bus, which a minimal host does not have.
+    - name: Set the time zone
+      when: linux_configure_timezone | length > 0
+      block:
+        - name: Install the time zones
+          ansible.builtin.apt:
+            name: tzdata
+            cache_valid_time: 3600
+            update_cache: true
+
+        - name: Change the time zone
+          ansible.builtin.file:
+            src: "/usr/share/zoneinfo/{{ linux_configure_timezone }}"
+            dest: /etc/localtime
+            state: link
+            force: "{{ not ansible_check_mode }}"
+
+        - name: Write the name of the time zone
+          ansible.builtin.copy:
+            content: "{{ linux_configure_timezone }}\n"
+            dest: /etc/timezone
+            owner: root
+            group: root
+            mode: "0644"
+
+    - name: Set kernel settings
+      ansible.builtin.template:
+        src: sysctl.conf.j2
+        dest: /etc/sysctl.d/99-custom.conf
+        owner: root
+        group: root
+        mode: "0644"
+      when: linux_configure_sysctl | length > 0
+      notify: Apply kernel settings

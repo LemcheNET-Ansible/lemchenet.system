@@ -1,0 +1,10 @@
+# Managed by Ansible, role lemchenet.system.rsyslog_install.
+{% if rsyslog_install_receive %}
+module(load="imudp")
+input(type="imudp" port="{{ rsyslog_install_port }}")
+
+module(load="imtcp")
+input(type="imtcp" port="{{ rsyslog_install_port }}")
+{% else %}
+*.* @@{{ rsyslog_install_server }}:{{ rsyslog_install_port }}
+{% endif %}

@@ -1,0 +1,46 @@
+---
+- name: Install ntpdate and set the clock
+  become: true
+  block:
+    - name: Install NTPsec packages
+      ansible.builtin.apt:
+        name:
+          - ntpsec-doc
+          - ntpsec-ntpdate
+          - ntpsec-ntpdig
+        cache_valid_time: 3600
+        update_cache: true
+
+    - name: Set the default time server
+      ansible.builtin.lineinfile:
+        path: /etc/default/ntpsec-ntpdate
+        regexp: "^{{ item.key }}="
+        line: '{{ item.key }}="{{ item.value }}"'
+      loop:
+        - {key: NTPDATE_USE_NTP_CONF, value: "no"}
+        - {key: NTPSERVERS, value: "{{ ntpsec_install_server }}"}
+      loop_control:
+        label: "{{ item.key }}"
+
+    # A host without a battery-backed clock can be years behind, which makes the time server's name fail
+    # to resolve where DNSSEC is checked.
+    - name: Read the clock
+      ansible.builtin.command: date +%s
+      register: ntpsec_install_clock
+      changed_when: false
+      check_mode: false
+
+    - name: Set the clock from the control node when it is more than a minute wrong
+      ansible.builtin.command: "date --set=@{{ now(fmt='%s') }}"
+      when: (now(fmt='%s') | int - ntpsec_install_clock.stdout | int) | abs > 60
+      changed_when: true
+
+    # A time server can refuse a host that asks too often.
+    - name: Set the clock from the time server
+      ansible.builtin.command:
+        argv: [ntpdate, "{{ ntpsec_install_server }}"]
+      register: ntpsec_install_ntpdate
+      until: ntpsec_install_ntpdate is success
+      retries: 3
+      delay: 10
+      changed_when: false

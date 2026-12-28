@@ -1,0 +1,48 @@
+---
+- name: Create the user with an SSH key and sudo
+  become: true
+  block:
+    - name: Create the user
+      ansible.builtin.user:
+        name: "{{ linux_users_create_user.username }}"
+        uid: "{{ linux_users_create_user.uid | default(omit) }}"
+        groups: "{{ linux_users_create_user.groups | default([]) }}"
+        append: true
+        shell: /bin/bash
+      register: linux_users_create_account
+
+    - name: Allow the SSH key
+      when: linux_users_create_user.ssh_pub_key is defined
+      block:
+        - name: Create .ssh
+          ansible.builtin.file:
+            path: "{{ linux_users_create_account.home }}/.ssh"
+            state: directory
+            owner: "{{ linux_users_create_user.username }}"
+            group: "{{ linux_users_create_account.group }}"
+            mode: "0700"
+
+        - name: Write authorized_keys
+          ansible.builtin.copy:
+            content: "{{ linux_users_create_user.ssh_pub_key | trim }}\n"
+            dest: "{{ linux_users_create_account.home }}/.ssh/authorized_keys"
+            owner: "{{ linux_users_create_user.username }}"
+            group: "{{ linux_users_create_account.group }}"
+            mode: "0600"
+
+    # sudo ignores files with a dot in their name.
+    - name: Allow sudo without a password
+      ansible.builtin.copy:
+        content: "{{ linux_users_create_user.username }} ALL=(ALL) NOPASSWD:ALL\n"
+        dest: "/etc/sudoers.d/{{ linux_users_create_user.username | replace('.', '_') }}"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: /usr/sbin/visudo -cf %s
+      when: linux_users_create_user.sudo | default(false)
+
+    - name: Remove sudo without a password
+      ansible.builtin.file:
+        path: "/etc/sudoers.d/{{ linux_users_create_user.username | replace('.', '_') }}"
+        state: absent
+      when: not (linux_users_create_user.sudo | default(true))

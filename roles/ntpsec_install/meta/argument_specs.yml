@@ -1,0 +1,15 @@
+---
+argument_specs:
+  main:
+    short_description: Install ntpdate from NTPsec and set the clock once
+    description:
+      - Installs C(ntpdate) and C(ntpdig), and sets the clock from a time server each time the role runs.
+      - When the clock is more than a minute wrong, it is first set to the time of the control node.
+      - It does not keep the clock right afterwards. Use the role
+        C(lemchenet.system.systemd_timesyncd_install) for that.
+      - It fails in a container, which cannot set the clock.
+    options:
+      ntpsec_install_server:
+        type: str
+        default: pool.ntp.org
+        description: Time server to use, also for the command C(ntpdate-debian).

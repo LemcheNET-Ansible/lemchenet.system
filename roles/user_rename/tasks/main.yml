@@ -1,0 +1,48 @@
+---
+- name: Check the names
+  ansible.builtin.assert:
+    that:
+      - item is match('^[a-z_][a-z0-9_-]*$')
+      - item != 'root'
+    fail_msg: "{{ item }} is not a name this role can use"
+  loop:
+    - "{{ user_rename_from }}"
+    - "{{ user_rename_to }}"
+
+- name: Read the users and groups
+  ansible.builtin.getent:
+    database: "{{ item }}"
+  loop: [passwd, group]
+
+- name: Check that the new name is free
+  ansible.builtin.assert:
+    that:
+      - user_rename_to not in ansible_facts.getent_passwd
+      - user_rename_to not in ansible_facts.getent_group
+    fail_msg: "Cannot rename {{ user_rename_from }}: {{ user_rename_to }} exists"
+  when: user_rename_from in ansible_facts.getent_passwd
+
+- name: Check that there is a user to rename
+  ansible.builtin.assert:
+    that: user_rename_to in ansible_facts.getent_passwd
+    fail_msg: "Neither {{ user_rename_from }} nor {{ user_rename_to }} exists"
+  when: user_rename_from not in ansible_facts.getent_passwd
+
+- name: Rename the user
+  when: user_rename_from in ansible_facts.getent_passwd
+  become: true
+  block:
+    - name: Copy the script
+      ansible.builtin.copy:
+        src: user_rename.sh
+        dest: /root/user_rename.sh
+        owner: root
+        group: root
+        mode: "0700"
+
+    # Not the command module: it returns to delete its temporary files, and a connection of the old user
+    # cannot start another command after the rename.
+    - name: Run the script and delete it
+      ansible.builtin.raw: >-
+        /root/user_rename.sh {{ user_rename_from }} {{ user_rename_to }} && rm /root/user_rename.sh
+      changed_when: true

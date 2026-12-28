@@ -1,0 +1,210 @@
+---
+- name: Test the role, then remove what the test added
+  block:
+    - name: Record calls of firewall-cmd, because firewalld cannot run in the test container
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+          echo "$*" >> /root/firewall_calls
+        dest: /usr/local/bin/firewall-cmd
+        mode: "0755"
+
+    # The AppArmor profile of the computer that runs the container also applies to /usr/sbin/rsyslogd in
+    # the container, and blocks signals to it, so that program must never start.
+    - name: Install rsyslog without starting it
+      ansible.builtin.apt:
+        name: rsyslog
+        policy_rc_d: 101
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Copy the program to a path without a profile
+      ansible.builtin.copy:
+        src: /usr/sbin/rsyslogd
+        dest: /usr/local/sbin/rsyslogd
+        remote_src: true
+        mode: "0755"
+
+    - name: Create a folder for settings of the service
+      ansible.builtin.file:
+        path: /etc/systemd/system/rsyslog.service.d
+        state: directory
+        mode: "0755"
+
+    - name: Let the service use the copy
+      ansible.builtin.copy:
+        content: |
+          [Service]
+          ExecStart=
+          ExecStart=/usr/local/sbin/rsyslogd -n -iNONE
+        dest: /etc/systemd/system/rsyslog.service.d/role-test.conf
+        mode: "0644"
+
+    - name: Load the settings and disable the service, which the role must enable
+      ansible.builtin.systemd_service:
+        name: rsyslog
+        enabled: false
+        daemon_reload: true
+
+    - name: Apply the role as a receiver
+      ansible.builtin.include_role:
+        name: lemchenet.system.rsyslog_install
+      vars:
+        rsyslog_install_receive: true
+        rsyslog_install_port: 5514
+        rsyslog_install_split_logs:
+          - {name: role-test, from: 127.0.0.1, contains: KEEP_, keep: 3, zone: internal}
+          - {name: role-other, from: 192.0.2.1, contains: KEEP_}
+
+    - name: Restart rsyslog now if the role asked for it
+      ansible.builtin.meta: flush_handlers
+
+    # Ansible logs its own commands, also from 127.0.0.1. The tag tells the lines of the test apart.
+    - name: Send a line to keep over UDP and TCP, and one that must not be kept
+      ansible.builtin.command: "logger --tag role-test --server 127.0.0.1 --port 5514 {{ item }}"
+      loop:
+        - --udp KEEP_udp
+        - --tcp KEEP_tcp
+        - --tcp drop_this
+      changed_when: false
+
+    - name: Wait for the lines in the system log
+      ansible.builtin.command: grep -cE 'role-test:? (KEEP_udp|KEEP_tcp|drop_this)' /var/log/syslog
+      register: role_rsyslog_install_syslog
+      until: role_rsyslog_install_syslog.stdout | int >= 3
+      retries: 10
+      delay: 1
+      changed_when: false
+
+    # Only these: the rotation of the other logs would signal rsyslog too.
+    - name: Prepare to rotate only the split logs, as the user in /etc/logrotate.conf
+      ansible.builtin.copy:
+        content: |
+          su root adm
+          include /etc/logrotate.d/rsyslog-split-logs
+        dest: /root/logrotate.conf
+        mode: "0644"
+
+    - name: Rotate the split logs
+      ansible.builtin.command: logrotate --force /root/logrotate.conf
+      changed_when: false
+
+    - name: Send a line after the rotation
+      ansible.builtin.command: logger --tag role-test --server 127.0.0.1 --port 5514 --tcp KEEP_later
+      changed_when: false
+
+    - name: Wait for the line in the new file
+      ansible.builtin.command: grep -E 'role-test:? KEEP_later' /var/log/role-test.log
+      register: role_rsyslog_install_later
+      until: role_rsyslog_install_later is success
+      retries: 10
+      delay: 1
+      changed_when: false
+
+    - name: Read the rotated file
+      ansible.builtin.command: cat /var/log/role-test.log.1
+      register: role_rsyslog_install_split
+      changed_when: false
+
+    - name: Look for the file of the other sender
+      ansible.builtin.stat:
+        path: /var/log/role-other.log
+      register: role_rsyslog_install_other
+
+    - name: Read the calls of firewall-cmd
+      ansible.builtin.slurp:
+        src: /root/firewall_calls
+      register: role_rsyslog_install_firewall_calls
+
+    - name: Check what was received
+      ansible.builtin.assert:
+        that:
+          - role_rsyslog_install_split.stdout is search('role-test:? KEEP_udp')
+          - role_rsyslog_install_split.stdout is search('role-test:? KEEP_tcp')
+          - role_rsyslog_install_split.stdout is not search('role-test:? drop_this')
+          - not role_rsyslog_install_other.stat.exists
+          - (role_rsyslog_install_firewall_calls.content | b64decode).splitlines() == [rule, '--permanent ' ~ rule]
+      vars:
+        rule: >-
+          --zone=internal --add-rich-rule=rule family="ipv4" source address="127.0.0.1" service name="syslog" accept
+
+    - name: Start a log server that writes what it gets to a file
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit=role-test-server
+          - python3
+          - -c
+          - |
+            import socket
+            server = socket.create_server(("127.0.0.1", 5515))
+            connection = server.accept()[0]
+            with open("/root/received", "wb", buffering=0) as received:
+                while data := connection.recv(4096):
+                    received.write(data)
+      changed_when: false
+
+    - name: Apply the role as a sender
+      ansible.builtin.include_role:
+        name: lemchenet.system.rsyslog_install
+      vars:
+        rsyslog_install_server: 127.0.0.1
+        rsyslog_install_port: 5515
+
+    - name: Restart rsyslog now if the role asked for it
+      ansible.builtin.meta: flush_handlers
+
+    - name: Write a line to the log until it arrives at the server
+      ansible.builtin.shell: logger FORWARD_this; sleep 1; grep FORWARD_this /root/received
+      register: role_rsyslog_install_forward
+      until: role_rsyslog_install_forward is success
+      retries: 10
+      delay: 1
+      changed_when: false
+
+    - name: Apply the role with its defaults
+      ansible.builtin.include_role:
+        name: lemchenet.system.rsyslog_install
+
+    - name: Restart rsyslog now if the role asked for it
+      ansible.builtin.meta: flush_handlers
+
+    - name: Look for files of the earlier runs
+      ansible.builtin.find:
+        paths: [/etc/rsyslog.d, /etc/logrotate.d]
+        patterns: [loghost.conf, 40-split-logs.conf, rsyslog-split-logs]
+      register: role_rsyslog_install_files
+
+    - name: Read the state of the service
+      ansible.builtin.systemd_service:
+        name: rsyslog
+      register: role_rsyslog_install_service
+
+    - name: Check that only the standard configuration is left
+      ansible.builtin.assert:
+        that:
+          - role_rsyslog_install_files.matched == 0
+          - role_rsyslog_install_service.status.ActiveState == 'active'
+          - role_rsyslog_install_service.status.UnitFileState == 'enabled'
+  always:
+    - name: Stop the log server
+      ansible.builtin.systemd_service:
+        name: role-test-server
+        state: stopped
+      failed_when: false
+
+    - name: Remove the files of the test
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/local/bin/firewall-cmd
+        - /etc/systemd/system/rsyslog.service.d/role-test.conf
+        - /usr/local/sbin/rsyslogd
+        - /root/firewall_calls
+        - /root/logrotate.conf
+        - /root/received
+
+    - name: Load the original settings of the service
+      ansible.builtin.systemd_service:
+        daemon_reload: true

@@ -1,0 +1,11 @@
+---
+rsyslog_install_files:
+  - src: loghost.conf.j2
+    dest: /etc/rsyslog.d/loghost.conf
+    wanted: "{{ rsyslog_install_receive or rsyslog_install_server | length > 0 }}"
+  - src: split-logs.conf.j2
+    dest: /etc/rsyslog.d/40-split-logs.conf
+    wanted: "{{ rsyslog_install_receive and rsyslog_install_split_logs | length > 0 }}"
+  - src: split-logs.logrotate.j2
+    dest: /etc/logrotate.d/rsyslog-split-logs
+    wanted: "{{ rsyslog_install_receive and rsyslog_install_split_logs | length > 0 }}"

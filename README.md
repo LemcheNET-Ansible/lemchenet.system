@@ -31,15 +31,20 @@ ansible-galaxy collection install -r requirements.yml
 | `apt_custom_repositories_install` | Installs the packages needed to add APT repositories | None |
 | `apt_custom_repositories_uninstall` | Removes `apt-transport-https` and `ca-certificates`, and every package that depends on them | None |
 | `firewalld_install` | Installs firewalld, starts it and enables it at boot | None |
+| `linux_configure` | Installs basic packages, and sets the editor, keyboard, time zone and kernel settings if you ask for it | `linux_configure_packages`, `linux_configure_extra_packages`, `linux_configure_undesired_packages`, `linux_configure_editor`, `linux_configure_keyboard_layout`, `linux_configure_timezone`, `linux_configure_sysctl` |
 | `linux_monitoring_install` | Installs monitoring tools such as sysstat and nmon | `linux_monitoring_install_packages` |
 | `linux_package_management_configure` | Sets the APT package sources and automatic upgrades | `linux_package_management_configure_region`, `linux_package_management_configure_unattended_upgrades` |
 | `linux_packages_upgrade` | Upgrades every package, and reboots the host if an upgrade needs it | `linux_packages_upgrade_reboot` |
 | `linux_shell_configure` | Sets a coloured prompt and aliases for Bash | None |
+| `linux_users_create` | Creates users with an SSH key and sudo | `linux_users_create_users` |
+| `ntpsec_install` | Installs `ntpdate` from NTPsec and sets the clock once | `ntpsec_install_server` |
 | `pip_install` | Installs `python3-pip` and `python3-dateutil` | None |
 | `pip_uninstall` | Removes them, and every package that depends on them | None |
 | `proxy_client_install` | Sets the proxy for login shells and APT | `proxy_client_install_http`, `proxy_client_install_https`, `proxy_client_install_ftp`, `proxy_client_install_exceptions` |
 | `proxy_client_uninstall` | Removes those settings | None |
+| `rsyslog_install` | Installs rsyslog, and sends logs to another host or receives them | `rsyslog_install_server`, `rsyslog_install_port`, `rsyslog_install_receive`, `rsyslog_install_split_logs` |
 | `systemd_timesyncd_install` | Installs systemd-timesyncd and sets its time servers | `systemd_timesyncd_install_servers`, `systemd_timesyncd_install_fallback_servers` |
+| `user_rename` | Renames a user, also while it is logged in | `user_rename_from`, `user_rename_to` (both required) |
 
 `ansible-doc -t role lemchenet.system.<role>` describes the variables.
 
@@ -60,12 +65,14 @@ Tested on 28 December 2026: `make test` with ansible-core 2.22.1 and the oldest 
 2.20, and `make integration`, which applies each role in an Ubuntu 24.04 container and checks the
 result.
 
-`linux_package_management_configure` was also applied once by hand in Debian 12 and 13 containers.
+`linux_package_management_configure` was also applied once by hand in Debian 12 and 13 containers, and
+`user_rename` renamed the user Ansible was connected as over SSH.
 
 Not tested: other Ubuntu versions, the other roles on Debian, a real host, other architectures than
-x86_64, traffic through a proxy, and the reboot after an upgrade. systemd-timesyncd and firewalld cannot
-run in the test container. Their tests check that the role starts them, not that the clock is
-synchronised or that traffic is blocked.
+x86_64, traffic through a proxy, and the reboot after an upgrade. The test container cannot run
+systemd-timesyncd and firewalld, set the clock, or change kernel settings. Those tests check that the
+role starts the service or runs the right command, not that the clock is right, traffic is blocked or
+let through, or the kernel uses the setting.
 
 ## Licence
 

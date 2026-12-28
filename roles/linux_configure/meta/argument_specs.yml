@@ -1,0 +1,60 @@
+---
+argument_specs:
+  main:
+    short_description: Set basic packages, the editor, keyboard, time zone and kernel settings
+    description:
+      - Installs basic packages. Everything else is left as it is until you set its variable.
+    options:
+      linux_configure_packages:
+        type: list
+        elements: str
+        default:
+          - acl
+          - apparmor
+          - apparmor-profiles-extra
+          - apparmor-utils
+          - etcd-client
+          - gpm
+          - html2text
+          - iproute2
+          - lsof
+          - mailutils
+          - mc
+          - nfs-common
+          - python-is-python3
+          - python3
+          - python3-apt
+          - python3-hvac
+        description: Packages to install.
+      linux_configure_extra_packages:
+        type: list
+        elements: str
+        default: []
+        description:
+          - More packages to install, for example C(linux-tools-raspi) for a group of Raspberry Pi hosts.
+      linux_configure_undesired_packages:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Packages to remove with their configuration, and every package that depends on them.
+          - Removing C(snapd) also deletes the installed snaps and their data.
+      linux_configure_editor:
+        type: str
+        default: ""
+        description:
+          - Path of the default editor, such as V(/usr/bin/mcedit). Its package must be installed.
+      linux_configure_keyboard_layout:
+        type: str
+        default: ""
+        description: Layout of the keyboard at the console, such as V(dk).
+      linux_configure_timezone:
+        type: str
+        default: ""
+        description: Time zone, such as V(Europe/Copenhagen).
+      linux_configure_sysctl:
+        type: dict
+        default: {}
+        description:
+          - Kernel settings and their values, such as C(vm.swappiness) and V(1).
+          - They are written to C(/etc/sysctl.d/99-custom.conf), which replaces that file, and applied at once.

@@ -1,0 +1,53 @@
+---
+- name: Install and configure rsyslog
+  become: true
+  block:
+    - name: Install rsyslog and logrotate
+      ansible.builtin.apt:
+        name:
+          - logrotate
+          - rsyslog
+        cache_valid_time: 3600
+        update_cache: true
+
+    - name: Write the configuration
+      ansible.builtin.template:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ rsyslog_install_files | selectattr('wanted') }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      notify: Restart rsyslog
+
+    - name: Remove configuration that is not used
+      ansible.builtin.file:
+        path: "{{ item.dest }}"
+        state: absent
+      loop: "{{ rsyslog_install_files | rejectattr('wanted') }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      notify: Restart rsyslog
+
+    - name: Enable and start rsyslog
+      ansible.builtin.systemd_service:
+        name: rsyslog
+        enabled: true
+        state: started
+
+    # Once for the running firewall and once for the next start.
+    - name: Let the senders of the split logs through firewalld
+      ansible.builtin.command:
+        argv: "{{ ['firewall-cmd'] + item.1 + ['--zone=' ~ item.0.zone, '--add-rich-rule=' ~ rule] }}"
+      vars:
+        rule: >-
+          rule family="ipv4" source address="{{ item.0.from }}" service name="syslog" accept
+      loop: >-
+        {{ (rsyslog_install_receive | ternary(rsyslog_install_split_logs, []))
+           | selectattr('zone', 'defined') | product([[], ['--permanent']]) }}
+      loop_control:
+        label: "{{ item.0.name }} from {{ item.0.from }} {{ item.1 | join }}"
+      register: rsyslog_install_firewall
+      changed_when: "'ALREADY_ENABLED' not in rsyslog_install_firewall.stderr"

@@ -1,0 +1,14 @@
+# Managed by Ansible, role lemchenet.system.rsyslog_install.
+{% for log in rsyslog_install_split_logs %}
+/var/log/{{ log.name }}.log {
+  daily
+  rotate {{ log.keep | default(21) }}
+  compress
+  delaycompress
+  missingok
+  notifempty
+  postrotate
+    /usr/lib/rsyslog/rsyslog-rotate
+  endscript
+}
+{% endfor %}

@@ -1,0 +1,7 @@
+---
+- name: Create each user
+  ansible.builtin.include_tasks: user.yml
+  loop: "{{ linux_users_create_users }}"
+  loop_control:
+    loop_var: linux_users_create_user
+    label: "{{ linux_users_create_user.username }}"
