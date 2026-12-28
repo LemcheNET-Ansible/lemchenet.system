@@ -1,0 +1,46 @@
+---
+argument_specs:
+  main:
+    short_description: Install CA certificates, and certificates with their private keys
+    description:
+      - Makes the host trust CA certificates, and installs certificates you already have.
+      - It does not request or renew certificates. Do that in the play before this role, and give it the
+        result.
+      - It never removes a certificate, and does not restart the services that use one.
+    options:
+      linux_certificates_install_ca_certificates:
+        type: list
+        elements: dict
+        default: []
+        description: CA certificates that the host must trust.
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the file in C(/usr/local/share/ca-certificates), without C(.crt).
+          certificate:
+            type: str
+            required: true
+            description: The certificate itself, in PEM format. Only one for each item.
+      linux_certificates_install_certificates:
+        type: list
+        elements: dict
+        default: []
+        description: Certificates for services on the host.
+        options:
+          name:
+            type: str
+            required: true
+            description:
+              - Name of the files, such as V(host.example.com). The certificate goes to
+                C(/etc/ssl/certs/<name>.crt) and the private key to C(/etc/ssl/private/<name>.key).
+          certificate:
+            type: str
+            required: true
+            description: The certificate itself, in PEM format, followed by any intermediate certificates.
+          private_key:
+            type: str
+            required: true
+            description:
+              - The private key itself, in PEM format and without a password. Root and the group C(ssl-cert)
+                can read it.

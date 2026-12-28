@@ -1,0 +1,102 @@
+---
+- name: Create a folder for the test
+  ansible.builtin.file:
+    path: /root/certificates
+    state: directory
+    mode: "0700"
+
+- name: Create a CA, a certificate from it, and another private key
+  ansible.builtin.command:
+    cmd: "openssl {{ item.cmd }}"
+    chdir: /root/certificates
+    creates: "{{ item.creates }}"
+  loop:
+    - cmd: req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=Role Test CA" -keyout ca.key -out ca.crt
+      creates: ca.crt
+    - cmd: >-
+        req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=host.example.com -CA ca.crt -CAkey ca.key
+        -addext subjectAltName=DNS:host.example.com -addext basicConstraints=critical,CA:FALSE
+        -keyout host.key -out host.crt
+      creates: host.crt
+    - cmd: genrsa -out other.key 2048
+      creates: other.key
+
+- name: Read them
+  ansible.builtin.slurp:
+    src: "/root/certificates/{{ item }}"
+  loop: [ca.crt, host.crt, host.key, other.key]
+  register: role_linux_certificates_install_files
+  no_log: true
+
+- name: Apply the role
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_certificates_install
+  vars:
+    linux_certificates_install_ca_certificates:
+      - name: role-test-ca
+        certificate: "{{ role_linux_certificates_install_files.results[0].content | b64decode }}"
+    linux_certificates_install_certificates:
+      - name: host.example.com
+        certificate: "{{ role_linux_certificates_install_files.results[1].content | b64decode }}"
+        private_key: "{{ role_linux_certificates_install_files.results[2].content | b64decode }}"
+
+- name: Run the handlers now
+  ansible.builtin.meta: flush_handlers
+
+- name: Give a private key that does not match, which must fail
+  block:
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: lemchenet.system.linux_certificates_install
+      vars:
+        linux_certificates_install_certificates:
+          - name: host.example.com
+            certificate: "{{ role_linux_certificates_install_files.results[1].content | b64decode }}"
+            private_key: "{{ role_linux_certificates_install_files.results[3].content | b64decode }}"
+
+    - name: Record that the role did not fail
+      ansible.builtin.set_fact:
+        role_linux_certificates_install_mismatch: accepted
+  rescue:
+    - name: Record that the role failed
+      ansible.builtin.set_fact:
+        role_linux_certificates_install_mismatch: refused
+
+- name: Serve the certificate and connect to it, trusting only what the host trusts
+  block:
+    - name: Start a server
+      ansible.builtin.command: >-
+        systemd-run --unit=role-test-tls --property=Group=ssl-cert
+        openssl s_server -accept 8443 -www
+        -cert /etc/ssl/certs/host.example.com.crt -key /etc/ssl/private/host.example.com.key
+      changed_when: false
+
+    - name: Connect to it
+      ansible.builtin.command:
+        cmd: >-
+          openssl s_client -connect 127.0.0.1:8443 -servername host.example.com
+          -verify_hostname host.example.com -verify_return_error
+        stdin: Q
+      register: role_linux_certificates_install_connection
+      until: role_linux_certificates_install_connection is success
+      retries: 5
+      delay: 1
+      changed_when: false
+  always:
+    - name: Stop the server
+      ansible.builtin.systemd_service:
+        name: role-test-tls
+        state: stopped
+      failed_when: false
+
+- name: Read who can read the private key
+  ansible.builtin.stat:
+    path: /etc/ssl/private/host.example.com.key
+  register: role_linux_certificates_install_key
+
+- name: Check the private key and the refusal
+  ansible.builtin.assert:
+    that:
+      - role_linux_certificates_install_key.stat.mode == '0640'
+      - role_linux_certificates_install_key.stat.gr_name == 'ssl-cert'
+      - role_linux_certificates_install_mismatch == 'refused'

@@ -1,0 +1,44 @@
+---
+- name: Install the certificate and its private key
+  become: true
+  block:
+    # A service with a key that does not match its certificate cannot start.
+    - name: Read the public key of the certificate and of the private key
+      ansible.builtin.command:
+        argv: "{{ item.argv }}"
+        stdin: "{{ item.stdin }}"
+      loop:
+        - {argv: [openssl, x509, -noout, -pubkey], stdin: "{{ linux_certificates_install_item.certificate }}"}
+        - {argv: [openssl, pkey, -pubout], stdin: "{{ linux_certificates_install_item.private_key }}"}
+      register: linux_certificates_install_public_keys
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Check that they belong together
+      ansible.builtin.assert:
+        that:
+          - keys[0] | default('') | length > 0
+          - keys[0] == keys[1]
+        fail_msg: "The certificate and private key of {{ linux_certificates_install_item.name }} do not match"
+        quiet: true
+      vars:
+        keys: "{{ linux_certificates_install_public_keys.results | map(attribute='stdout', default='') }}"
+      when: not ansible_check_mode
+
+    - name: Write the private key
+      ansible.builtin.copy:
+        content: "{{ linux_certificates_install_item.private_key | trim }}\n"
+        dest: "/etc/ssl/private/{{ linux_certificates_install_item.name }}.key"
+        owner: root
+        group: ssl-cert
+        mode: "0640"
+      no_log: true
+
+    - name: Write the certificate
+      ansible.builtin.copy:
+        content: "{{ linux_certificates_install_item.certificate | trim }}\n"
+        dest: "/etc/ssl/certs/{{ linux_certificates_install_item.name }}.crt"
+        owner: root
+        group: root
+        mode: "0644"
