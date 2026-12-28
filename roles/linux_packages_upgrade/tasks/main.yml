@@ -1,0 +1,11 @@
+---
+- name: Upgrade packages
+  ansible.builtin.apt:
+    autoclean: true
+    autoremove: true
+    force_apt_get: true
+    purge: true
+    update_cache: true
+    upgrade: dist
+  become: true
+  notify: Reboot if an upgrade needs it

@@ -1,0 +1,14 @@
+# Managed by Ansible (role lemchenet.system.linux_package_management_configure).
+{% set region = linux_package_management_configure_region %}
+{% set release = ansible_facts['distribution_release'] %}
+Types: deb deb-src
+URIs: http://{{ 'ftp.' ~ region if region else 'deb' }}.debian.org/debian/
+Suites: {{ release }} {{ release }}-updates
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb deb-src
+URIs: http://security.debian.org/debian-security/
+Suites: {{ release }}-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg

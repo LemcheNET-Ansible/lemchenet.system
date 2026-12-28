@@ -1,0 +1,76 @@
+---
+- name: Make the APT cache recent, which must not stop the role from updating it
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Apply the role with a mirror and without automatic upgrades
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_package_management_configure
+  vars:
+    linux_package_management_configure_region: us
+    linux_package_management_configure_unattended_upgrades: false
+
+- name: Read which sources APT uses
+  ansible.builtin.command:
+    argv: [apt-get, indextargets, --format, $(SITE) $(RELEASE), "Created-By: Packages"]
+  register: role_linux_package_management_configure_changed_sources
+  changed_when: false
+
+- name: Find the package lists of the main repository
+  ansible.builtin.find:
+    paths: /var/lib/apt/lists
+    patterns: "*_dists_{{ ansible_facts['distribution_release'] }}_InRelease"
+  register: role_linux_package_management_configure_changed_lists
+
+- name: Read the settings for automatic upgrades
+  ansible.builtin.shell: >-
+    eval "$(apt-config shell lists APT::Periodic::Update-Package-Lists
+    upgrade APT::Periodic::Unattended-Upgrade)"; echo "$lists $upgrade"
+  register: role_linux_package_management_configure_changed_upgrades
+  changed_when: false
+
+- name: Apply the role with its defaults
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_package_management_configure
+
+- name: Read which sources APT uses
+  ansible.builtin.command:
+    argv: [apt-get, indextargets, --format, $(SITE) $(RELEASE), "Created-By: Packages"]
+  register: role_linux_package_management_configure_default_sources
+  changed_when: false
+
+- name: Find the package lists of the main repository
+  ansible.builtin.find:
+    paths: /var/lib/apt/lists
+    patterns: "*_dists_{{ ansible_facts['distribution_release'] }}_InRelease"
+  register: role_linux_package_management_configure_default_lists
+
+- name: Read the settings for automatic upgrades
+  ansible.builtin.shell: >-
+    eval "$(apt-config shell lists APT::Periodic::Update-Package-Lists
+    upgrade APT::Periodic::Unattended-Upgrade)"; echo "$lists $upgrade"
+  register: role_linux_package_management_configure_default_upgrades
+  changed_when: false
+
+- name: Check both results
+  ansible.builtin.assert:
+    that:
+      - (role_linux_package_management_configure_changed_sources.stdout_lines | unique | sort) == (expected_mirror | sort)
+      - (role_linux_package_management_configure_changed_lists.files | map(attribute='path') | map('basename') | list)
+        == ['us.' ~ host ~ '_dists_' ~ release ~ '_InRelease']
+      - role_linux_package_management_configure_changed_upgrades.stdout == '0 0'
+      - (role_linux_package_management_configure_default_sources.stdout_lines | unique | sort) == (expected_default | sort)
+      - (role_linux_package_management_configure_default_lists.files | map(attribute='path') | map('basename') | list)
+        == [host ~ '_dists_' ~ release ~ '_InRelease']
+      - role_linux_package_management_configure_default_upgrades.stdout == '1 1'
+  vars:
+    x86: "{{ ansible_facts['architecture'] == 'x86_64' }}"
+    release: "{{ ansible_facts['distribution_release'] }}"
+    main: "{{ x86 | ternary('http://archive.ubuntu.com/ubuntu', 'http://ports.ubuntu.com/ubuntu-ports') }}"
+    mirror: "{{ main | replace('http://', 'http://us.') }}"
+    suites: ["{{ release }}", "{{ release }}-updates", "{{ release }}-backports"]
+    security: "{{ x86 | ternary('http://security.ubuntu.com/ubuntu', main) }} {{ release }}-security"
+    security_mirror: "{{ x86 | ternary('http://security.ubuntu.com/ubuntu', mirror) }} {{ release }}-security"
+    expected_default: "{{ [main] | product(suites) | map('join', ' ') | list + [security] }}"
+    expected_mirror: "{{ [mirror] | product(suites) | map('join', ' ') | list + [security_mirror] }}"
+    host: "{{ x86 | ternary('archive.ubuntu.com_ubuntu', 'ports.ubuntu.com_ubuntu-ports') }}"

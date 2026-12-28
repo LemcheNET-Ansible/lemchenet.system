@@ -1,0 +1,3 @@
+---
+linux_package_management_configure_region: ""
+linux_package_management_configure_unattended_upgrades: true

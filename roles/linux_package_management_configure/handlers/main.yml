@@ -1,0 +1,6 @@
+---
+- name: Update the APT cache
+  ansible.builtin.apt:
+    # No cache_valid_time: a recent cache of the old sources would be kept.
+    update_cache: true
+  become: true

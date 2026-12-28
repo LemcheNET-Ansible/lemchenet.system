@@ -1,0 +1,35 @@
+---
+- name: Apply the role
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_monitoring_install
+
+- name: Run each tool
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - lscgroup -h
+    - sensors --version
+    - lshw -version
+    - lsof -v
+    - nmon -h
+    - procinfo -h
+    - sar -V
+  changed_when: false
+
+- name: Read whether sysstat is enabled
+  ansible.builtin.shell: . /etc/default/sysstat && echo "$ENABLED"
+  register: role_linux_monitoring_install_sysstat
+  changed_when: false
+
+- name: Read the settings of nmon in a login shell
+  ansible.builtin.command:
+    argv: [env, -i, bash, -lc, 'echo "$NMON"; alias nmon']
+    # Leave $NMON to the shell under test.
+    expand_argument_vars: false
+  register: role_linux_monitoring_install_nmon
+  changed_when: false
+
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - role_linux_monitoring_install_sysstat.stdout == 'true'
+      - role_linux_monitoring_install_nmon.stdout_lines == ['cmdnt.', "alias nmon='TERM=linux nmon'"]

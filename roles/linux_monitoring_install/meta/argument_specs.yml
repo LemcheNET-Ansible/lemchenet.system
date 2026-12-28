@@ -1,0 +1,13 @@
+---
+argument_specs:
+  main:
+    short_description: Install tools to monitor a Linux host
+    description:
+      - Installs monitoring tools, lets sysstat collect system activity, and sets the start screen of
+        nmon in login shells.
+    options:
+      linux_monitoring_install_packages:
+        type: list
+        elements: str
+        default: [cgroup-tools, lm-sensors, lshw, lsof, nmon, procinfo, sysstat]
+        description: Packages to install. The list must contain C(sysstat).

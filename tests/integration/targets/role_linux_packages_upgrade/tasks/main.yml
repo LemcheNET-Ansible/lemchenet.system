@@ -1,0 +1,61 @@
+---
+- name: Update the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Find the oldest version of tzdata
+  ansible.builtin.shell:
+    cmd: set -o pipefail && apt-cache madison tzdata | awk '{print $3}' | tail -1
+    executable: /bin/bash
+  register: role_linux_packages_upgrade_old
+  changed_when: false
+
+- name: Install that version, which can be upgraded
+  ansible.builtin.apt:
+    name: "tzdata={{ role_linux_packages_upgrade_old.stdout }}"
+    allow_downgrade: true
+
+- name: Install a package
+  ansible.builtin.apt:
+    name: procinfo
+
+- name: Mark it as no longer needed
+  ansible.builtin.command: apt-mark auto procinfo
+  changed_when: true
+
+- name: Test the role while a reboot is required
+  block:
+    - name: Require a reboot, which the test container does not survive
+      ansible.builtin.copy:
+        content: ""
+        dest: /var/run/reboot-required
+        mode: "0644"
+
+    - name: Apply the role without a reboot
+      ansible.builtin.include_role:
+        name: lemchenet.system.linux_packages_upgrade
+      vars:
+        linux_packages_upgrade_reboot: false
+
+    - name: Run the handlers now
+      ansible.builtin.meta: flush_handlers
+  always:
+    - name: Require no reboot
+      ansible.builtin.file:
+        path: /var/run/reboot-required
+        state: absent
+
+- name: List the installed packages
+  ansible.builtin.package_facts:
+
+- name: List what can still be upgraded  # noqa: command-instead-of-module
+  ansible.builtin.command: apt-get --simulate dist-upgrade
+  register: role_linux_packages_upgrade_left
+  changed_when: false
+
+- name: Check the upgrade and the clean-up
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.packages.tzdata[0].version is version(role_linux_packages_upgrade_old.stdout, '>', version_type='loose')
+      - "'procinfo' not in ansible_facts.packages"
+      - "'Inst ' not in role_linux_packages_upgrade_left.stdout"

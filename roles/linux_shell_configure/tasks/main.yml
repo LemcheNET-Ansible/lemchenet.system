@@ -1,0 +1,27 @@
+---
+- name: Turn on the coloured prompt for the user Ansible connects as
+  ansible.builtin.replace:
+    path: ~/.bashrc
+    regexp: ^#force_color_prompt=.*
+    replace: force_color_prompt=yes
+
+- name: Configure login shells
+  become: true
+  block:
+    - name: Add the aliases and the prompt
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/etc/profile.d/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - bash_aliases.sh
+        - prompt_colors.sh
+
+    # Root's .bashrc sets its own prompt after /etc/profile, so load ours again after it.
+    - name: Use the prompt for root
+      ansible.builtin.lineinfile:
+        path: /root/.profile
+        regexp: ^(source|\.) /etc/profile\.d/prompt_colors\.sh$
+        line: . /etc/profile.d/prompt_colors.sh

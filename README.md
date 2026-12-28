@@ -30,6 +30,11 @@ ansible-galaxy collection install -r requirements.yml
 | `ansible_local_user_get` | Gets the user who runs Ansible on the control node, as the facts `ansible_local_user_get_uid`, `_name`, `_gid`, `_group` and `_groups` | None |
 | `apt_custom_repositories_install` | Installs the packages needed to add APT repositories | None |
 | `apt_custom_repositories_uninstall` | Removes `apt-transport-https` and `ca-certificates`, and every package that depends on them | None |
+| `firewalld_install` | Installs firewalld, starts it and enables it at boot | None |
+| `linux_monitoring_install` | Installs monitoring tools such as sysstat and nmon | `linux_monitoring_install_packages` |
+| `linux_package_management_configure` | Sets the APT package sources and automatic upgrades | `linux_package_management_configure_region`, `linux_package_management_configure_unattended_upgrades` |
+| `linux_packages_upgrade` | Upgrades every package, and reboots the host if an upgrade needs it | `linux_packages_upgrade_reboot` |
+| `linux_shell_configure` | Sets a coloured prompt and aliases for Bash | None |
 | `pip_install` | Installs `python3-pip` and `python3-dateutil` | None |
 | `pip_uninstall` | Removes them, and every package that depends on them | None |
 | `proxy_client_install` | Sets the proxy for login shells and APT | `proxy_client_install_http`, `proxy_client_install_https`, `proxy_client_install_ftp`, `proxy_client_install_exceptions` |
@@ -55,9 +60,12 @@ Tested on 28 December 2026: `make test` with ansible-core 2.22.1 and the oldest 
 2.20, and `make integration`, which applies each role in an Ubuntu 24.04 container and checks the
 result.
 
-Not tested: other Ubuntu versions, Debian, a real host, traffic through a proxy, and whether
-systemd-timesyncd synchronises the clock. It cannot run in a container, so the test checks its
-settings and that the role restarts it.
+`linux_package_management_configure` was also applied once by hand in Debian 12 and 13 containers.
+
+Not tested: other Ubuntu versions, the other roles on Debian, a real host, other architectures than
+x86_64, traffic through a proxy, and the reboot after an upgrade. systemd-timesyncd and firewalld cannot
+run in the test container. Their tests check that the role starts them, not that the clock is
+synchronised or that traffic is blocked.
 
 ## Licence
 

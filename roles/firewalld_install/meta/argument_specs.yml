@@ -1,0 +1,9 @@
+---
+argument_specs:
+  main:
+    short_description: Install and start firewalld
+    description:
+      - Installs firewalld with APT, starts it and enables it at boot. It has no variables.
+      - The default zone C(public) lets in only SSH and DHCPv6 replies, so every other service on the host
+        becomes unreachable until a rule allows it. SSH on another port than 22 is blocked too.
+    options: {}

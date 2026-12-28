@@ -1,0 +1,44 @@
+---
+# firewalld stops at once in the test container, which may not change the firewall. systemd still
+# records when the service started, which shows that the role started it.
+- name: Test the role, then remove firewalld
+  block:
+    - name: Install firewalld, which does not start it in the test container
+      ansible.builtin.apt:
+        name: firewalld
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Disable it
+      ansible.builtin.systemd_service:
+        name: firewalld
+        enabled: false
+        state: stopped
+
+    - name: Read the state of the service
+      ansible.builtin.systemd_service:
+        name: firewalld
+      register: role_firewalld_install_before
+
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: lemchenet.system.firewalld_install
+
+    - name: Read the state of the service again
+      ansible.builtin.systemd_service:
+        name: firewalld
+      register: role_firewalld_install_after
+
+    - name: Check that the role enabled and started it
+      ansible.builtin.assert:
+        that:
+          - role_firewalld_install_before.status.UnitFileState == 'disabled'
+          - role_firewalld_install_before.status.ActiveEnterTimestampMonotonic | int == 0
+          - role_firewalld_install_after.status.UnitFileState == 'enabled'
+          - role_firewalld_install_after.status.ActiveEnterTimestampMonotonic | int > 0
+  always:
+    - name: Remove firewalld
+      ansible.builtin.apt:
+        name: firewalld
+        state: absent
+        purge: true

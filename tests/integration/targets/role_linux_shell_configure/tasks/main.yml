@@ -1,0 +1,63 @@
+---
+- name: Use Ubuntu's own .bashrc, which the test container replaces
+  ansible.builtin.copy:
+    src: /etc/skel/.bashrc
+    dest: /root/.bashrc
+    remote_src: true
+    mode: "0644"
+
+- name: Add the line of the old role, which must be replaced
+  ansible.builtin.lineinfile:
+    path: /root/.profile
+    line: source /etc/profile.d/prompt_colors.sh
+
+- name: Apply the role
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_shell_configure
+
+- name: Read the prompt and aliases of an interactive login shell
+  ansible.builtin.command:
+    argv:
+      - env
+      - -i
+      - "HOME={{ item.home }}"
+      - "USER={{ item.user }}"
+      - TERM=xterm
+      - bash
+      - -lic
+      - echo "$PS1"; alias ll la l
+    # Leave $PS1 to the shell under test.
+    expand_argument_vars: false
+  loop:
+    - {user: root, home: /root}
+    - {user: someone, home: /nonexistent}
+  register: role_linux_shell_configure_bash
+  changed_when: false
+
+- name: Start a login shell of sh, which must not complain
+  ansible.builtin.command: env -i HOME=/root USER=root TERM=xterm sh -lc 'echo ready'
+  register: role_linux_shell_configure_sh
+  changed_when: false
+
+- name: Read the files the role changes
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: [/root/.bashrc, /root/.profile]
+  register: role_linux_shell_configure_files
+
+- name: Check the shells
+  ansible.builtin.assert:
+    that:
+      - "'01;31m' in role_linux_shell_configure_bash.results[0].stdout_lines[0]"
+      - "'01;32m' in role_linux_shell_configure_bash.results[1].stdout_lines[0]"
+      - role_linux_shell_configure_bash.results[0].stdout_lines[1:] == aliases
+      - role_linux_shell_configure_bash.results[1].stdout_lines[1:] == aliases
+      - role_linux_shell_configure_sh.stdout == 'ready'
+      - role_linux_shell_configure_sh.stderr == ''
+      - "'force_color_prompt=yes' in (role_linux_shell_configure_files.results[0].content | b64decode).splitlines()"
+      - "'source ' not in role_linux_shell_configure_files.results[1].content | b64decode"
+  vars:
+    aliases:
+      - alias ll='ls -alF'
+      - alias la='ls -A'
+      - alias l='ls -CF'

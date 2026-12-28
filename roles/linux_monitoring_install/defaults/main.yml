@@ -1,0 +1,9 @@
+---
+linux_monitoring_install_packages:
+  - cgroup-tools
+  - lm-sensors
+  - lshw
+  - lsof
+  - nmon
+  - procinfo
+  - sysstat
