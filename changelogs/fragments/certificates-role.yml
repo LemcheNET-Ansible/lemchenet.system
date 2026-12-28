@@ -1,8 +1,0 @@
----
-major_changes:
-  - >-
-    linux_certificates_install role - install CA certificates, and certificates with their private keys.
-    Copied from the part of ansible-role-linux_certificates v1.1.0 that installs files. It takes the
-    certificates in ``linux_certificates_install_ca_certificates`` and
-    ``linux_certificates_install_certificates``, and refuses a private key that does not match. It does
-    not request, renew or download certificates.
