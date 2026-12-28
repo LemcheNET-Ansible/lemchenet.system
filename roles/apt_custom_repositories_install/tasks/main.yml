@@ -1,0 +1,11 @@
+---
+- name: Install the packages needed to add a custom repository
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - gnupg2
+      - software-properties-common
+    cache_valid_time: 3600
+    update_cache: true
+  become: true

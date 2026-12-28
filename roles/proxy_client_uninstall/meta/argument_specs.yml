@@ -1,0 +1,8 @@
+---
+argument_specs:
+  main:
+    short_description: Remove the proxy settings for login shells and APT
+    description:
+      - Removes the two files that P(lemchenet.system.proxy_client_install#role) writes. It has no
+        variables.
+    options: {}

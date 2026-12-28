@@ -1,0 +1,27 @@
+---
+argument_specs:
+  main:
+    short_description: Set the proxy for login shells and APT
+    description:
+      - Writes C(/etc/profile.d/proxy.sh), which sets the proxy variables in login shells, and
+        C(/etc/apt/apt.conf.d/99proxy), which sets the proxy for APT.
+      - A proxy that is empty is left out of both files.
+      - Every user on the host can read the files, so do not put a password in a URL.
+    options:
+      proxy_client_install_http:
+        type: str
+        default: ""
+        description: URL of the proxy for HTTP, such as C(http://proxy.example.com:3128).
+      proxy_client_install_https:
+        type: str
+        default: ""
+        description: URL of the proxy for HTTPS, such as C(http://proxy.example.com:3128).
+      proxy_client_install_ftp:
+        type: str
+        default: ""
+        description: URL of the proxy for FTP, such as C(http://proxy.example.com:3128).
+      proxy_client_install_exceptions:
+        type: list
+        elements: str
+        default: []
+        description: Hosts and domains to reach without the proxy, for C(no_proxy). APT does not use them.

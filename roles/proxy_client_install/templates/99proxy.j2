@@ -1,0 +1,10 @@
+// Managed by Ansible (role lemchenet.system.proxy_client_install).
+{% if proxy_client_install_http %}
+Acquire::http::proxy "{{ proxy_client_install_http }}";
+{% endif %}
+{% if proxy_client_install_https %}
+Acquire::https::proxy "{{ proxy_client_install_https }}";
+{% endif %}
+{% if proxy_client_install_ftp %}
+Acquire::ftp::proxy "{{ proxy_client_install_ftp }}";
+{% endif %}

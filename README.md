@@ -27,8 +27,13 @@ ansible-galaxy collection install -r requirements.yml
 
 | Role | What it does | Variables |
 | :-- | :-- | :-- |
+| `ansible_local_user_get` | Gets the user who runs Ansible on the control node, as the facts `ansible_local_user_get_uid`, `_name`, `_gid`, `_group` and `_groups` | None |
+| `apt_custom_repositories_install` | Installs the packages needed to add APT repositories | None |
+| `apt_custom_repositories_uninstall` | Removes `apt-transport-https` and `ca-certificates`, and every package that depends on them | None |
 | `pip_install` | Installs `python3-pip` and `python3-dateutil` | None |
 | `pip_uninstall` | Removes them, and every package that depends on them | None |
+| `proxy_client_install` | Sets the proxy for login shells and APT | `proxy_client_install_http`, `proxy_client_install_https`, `proxy_client_install_ftp`, `proxy_client_install_exceptions` |
+| `proxy_client_uninstall` | Removes those settings | None |
 | `systemd_timesyncd_install` | Installs systemd-timesyncd and sets its time servers | `systemd_timesyncd_install_servers`, `systemd_timesyncd_install_fallback_servers` |
 
 `ansible-doc -t role lemchenet.system.<role>` describes the variables.
@@ -43,15 +48,16 @@ ansible-galaxy collection install -r requirements.yml
 
 ## Status
 
-Version 0.1.0 is the first release.
+Version 0.1.0 is the first release. It has the `pip` and `systemd_timesyncd` roles. The other roles are
+not in a release yet.
 
-Tested on 27 December 2026: `make test` with ansible-core 2.22.1 and the oldest supported version,
+Tested on 28 December 2026: `make test` with ansible-core 2.22.1 and the oldest supported version,
 2.20, and `make integration`, which applies each role in an Ubuntu 24.04 container and checks the
 result.
 
-Not tested: other Ubuntu versions, Debian, a real host, and whether systemd-timesyncd synchronises
-the clock. It cannot run in a container, so the test checks its settings and that the role restarts
-it.
+Not tested: other Ubuntu versions, Debian, a real host, traffic through a proxy, and whether
+systemd-timesyncd synchronises the clock. It cannot run in a container, so the test checks its
+settings and that the role restarts it.
 
 ## Licence
 

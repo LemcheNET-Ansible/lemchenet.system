@@ -1,0 +1,13 @@
+# Managed by Ansible (role lemchenet.system.proxy_client_install).
+{% if proxy_client_install_http %}
+export http_proxy={{ proxy_client_install_http | quote }}
+{% endif %}
+{% if proxy_client_install_https %}
+export https_proxy={{ proxy_client_install_https | quote }}
+{% endif %}
+{% if proxy_client_install_ftp %}
+export ftp_proxy={{ proxy_client_install_ftp | quote }}
+{% endif %}
+{% if proxy_client_install_exceptions %}
+export no_proxy={{ proxy_client_install_exceptions | join(',') | quote }}
+{% endif %}

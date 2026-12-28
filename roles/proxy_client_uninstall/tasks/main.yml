@@ -1,0 +1,9 @@
+---
+- name: Remove the proxy settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/profile.d/proxy.sh
+    - /etc/apt/apt.conf.d/99proxy
+  become: true
