@@ -1,0 +1,50 @@
+---
+argument_specs:
+  main:
+    short_description: Install rsyslog and send logs to, or receive them from, other hosts
+    description:
+      - Installs rsyslog. With its defaults the host keeps its logs to itself.
+      - Logs are sent without encryption, and a receiver accepts them from every host that can reach it.
+    options:
+      rsyslog_install_server:
+        type: str
+        default: ""
+        description:
+          - Host to send all logs to, over TCP. Not used when O(rsyslog_install_receive) is V(true).
+      rsyslog_install_port:
+        type: int
+        default: 514
+        description: Port to send to, or to receive on.
+      rsyslog_install_receive:
+        type: bool
+        default: false
+        description: Receive logs from other hosts over UDP and TCP.
+      rsyslog_install_split_logs:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Received lines to keep in a file of their own, besides the normal handling. Only used when
+            O(rsyslog_install_receive) is V(true).
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the file. The lines go to C(/var/log/<name>.log), which is rotated daily.
+          from:
+            type: str
+            required: true
+            description: IPv4 address of the sender.
+          contains:
+            type: str
+            required: true
+            description: Text that a line must contain. It cannot contain a single quote.
+          keep:
+            type: int
+            description: Days to keep the rotated files. 21 when you leave it out.
+          zone:
+            type: str
+            description:
+              - Zone of firewalld that the sender arrives in. The role then lets the sender reach UDP port
+                514 in that zone. firewalld must be running.
+              - When you leave it out, the firewall is not changed.

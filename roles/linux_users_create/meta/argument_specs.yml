@@ -1,0 +1,38 @@
+---
+argument_specs:
+  main:
+    short_description: Create users with an SSH key and sudo
+    description:
+      - Creates users with a home directory and Bash. Users that are not in the list are not changed.
+    options:
+      linux_users_create_users:
+        type: list
+        elements: dict
+        default: []
+        description: Users to create.
+        options:
+          username:
+            type: str
+            required: true
+            description: Name of the user.
+          uid:
+            type: int
+            description: Number of the user. The host chooses one when you leave it out.
+          groups:
+            type: list
+            elements: str
+            description:
+              - Groups to add the user to, besides its own. They must exist. The user is not removed from
+                other groups.
+          ssh_pub_key:
+            type: str
+            description:
+              - Public SSH keys that can log in as the user, one on each line. They replace the keys in
+                C(~/.ssh/authorized_keys).
+          sudo:
+            type: bool
+            description:
+              - V(true) lets the user run every command as root without a password.
+              - V(false) removes the file in C(/etc/sudoers.d) that gives this. Membership of the group
+                C(sudo) is not changed.
+              - When you leave it out, nothing is changed.

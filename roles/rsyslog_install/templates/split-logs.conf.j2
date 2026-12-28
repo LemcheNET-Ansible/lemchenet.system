@@ -1,0 +1,8 @@
+# Managed by Ansible, role lemchenet.system.rsyslog_install.
+# Each rule copies matching lines from one sender into a file of its own. The lines still take their
+# normal path afterwards.
+{% for log in rsyslog_install_split_logs %}
+if $fromhost-ip == '{{ log.from }}' and $msg contains '{{ log.contains }}' then {
+  action(type="omfile" file="/var/log/{{ log.name }}.log" fileCreateMode="0640" fileGroup="adm")
+}
+{% endfor %}

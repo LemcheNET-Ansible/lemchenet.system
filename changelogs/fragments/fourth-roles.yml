@@ -1,0 +1,47 @@
+---
+major_changes:
+  - >-
+    linux_configure role - set basic packages, the editor, keyboard, time zone and kernel settings.
+    Copied from ansible-role-linux_configuration v1.0.0. Only the packages have a default. Set
+    ``linux_configure_editor`` (was ``default_editor``), ``linux_configure_keyboard_layout``,
+    ``linux_configure_sysctl`` and ``linux_configure_undesired_packages`` to get the rest of the old
+    role. ``linux_configuration_basic_packages`` is now the list ``linux_configure_packages``, the same
+    for every distribution. The role no longer installs pip packages, removes orphaned packages, or
+    installs packages for Raspberry Pi on every ARM host. Use ``linux_configure_extra_packages`` for
+    those.
+  - >-
+    linux_users_create role - create users with an SSH key and sudo. Copied from
+    ansible-role-linux_users v1.0.0. The variable ``users`` is now ``linux_users_create_users``. A user
+    gets sudo without a password only with ``sudo: true``. ``uid``, ``groups`` and ``ssh_pub_key`` are
+    now optional.
+  - >-
+    ntpsec_install role - install ntpdate from NTPsec and set the clock once. Copied from
+    ansible-role-ntpsec_install v1.0.0. The variable ``default_ntp_server_fqdn`` is now
+    ``ntpsec_install_server``. The time zone moved to ``linux_configure_timezone``, which has no
+    default. The role no longer runs systemd_timesyncd_install first. Add that role to the play if you
+    want it.
+  - >-
+    rsyslog_install role - install rsyslog and send logs to, or receive them from, other hosts. Copied
+    from ansible-role-rsyslog_install v1.1.0. The variables ``syslog_server_fqdn`` and ``syslog_port``
+    are now ``rsyslog_install_server`` and ``rsyslog_install_port``. A receiver sets
+    ``rsyslog_install_receive`` instead of being in the group ``syslog_servers``. The firewall is only
+    changed for split logs with a ``zone``, which was ``internal`` when left out.
+  - >-
+    user_rename role - rename a user, also while it is logged in. Copied from ansible-role-rename_user
+    v1.0.0. The names are the new variables ``user_rename_from`` and ``user_rename_to``. It no longer
+    writes ``authorized_keys``. Use linux_users_create for that.
+bugfixes:
+  - >-
+    linux_configure role - apply kernel settings at once. The old role only wrote the file, so they
+    waited for the next reboot.
+  - >-
+    linux_users_create role - give sudo to users with a dot in their name. sudo ignored the file the old
+    role wrote for them.
+  - >-
+    ntpsec_install role - set the clock right when the host and the control node are in different time
+    zones, and only when it is more than a minute wrong. The old role set it on every run, first to the
+    local time of the control node.
+  - >-
+    user_rename role - rename only the user itself. The old role replaced the text everywhere in
+    ``/etc/passwd``, ``/etc/shadow`` and ``/etc/group``, also inside other names, and did not change
+    ``/etc/gshadow``, ``/etc/subuid`` and ``/etc/subgid``.

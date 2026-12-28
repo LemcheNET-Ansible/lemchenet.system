@@ -1,0 +1,118 @@
+---
+- name: Install cron, for the crontab of the user
+  ansible.builtin.apt:
+    name: cron
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the user, and one whose name contains the same text
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    uid: "{{ item.uid }}"
+    comment: The oldname account
+    groups: "{{ item.groups }}"
+    shell: /bin/bash
+  loop:
+    - {name: oldname, uid: 4101, groups: [adm, video]}
+    - {name: oldname2, uid: 4102, groups: [adm]}
+
+- name: Let the user run sudo
+  ansible.builtin.copy:
+    content: "oldname ALL=(ALL) NOPASSWD:ALL\n"
+    dest: /etc/sudoers.d/90-cloud-init-users
+    mode: "0440"
+
+- name: Write a crontab
+  ansible.builtin.copy:
+    content: "0 0 1 1 * true\n"
+    dest: /var/spool/cron/crontabs/oldname
+    owner: oldname
+    mode: "0600"
+
+- name: Keep the user busy, as if it were logged in
+  ansible.builtin.command: systemd-run --unit=role-test-login --uid=oldname sleep 600
+  changed_when: false
+
+- name: Apply the role twice
+  ansible.builtin.include_role:
+    name: lemchenet.system.user_rename
+  vars:
+    user_rename_from: oldname
+    user_rename_to: newname
+  loop: [first, second]
+
+- name: Rename to a name that exists, which must fail
+  block:
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: lemchenet.system.user_rename
+      vars:
+        user_rename_from: oldname2
+        user_rename_to: newname
+
+    - name: Record that the role did not fail
+      ansible.builtin.set_fact:
+        role_user_rename_overwrote: true
+  rescue:
+    - name: Record that the role failed
+      ansible.builtin.set_fact:
+        role_user_rename_overwrote: false
+
+- name: Read the users
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - getent passwd newname oldname2
+    - id -nG newname
+    - id -nG oldname2
+    - runuser -u newname -- sudo -n id -u
+    - stat -c %U:%G /home/newname /home/newname/.bashrc
+    - ps -o user= -C sleep
+    - crontab -u newname -l
+    - grep -h ^newname /etc/shadow /etc/subuid /etc/subgid
+    - visudo -c
+    - pwck -r
+    - grpck -r
+  register: role_user_rename_users
+  changed_when: false
+  failed_when: false
+
+- name: Look for the old name
+  ansible.builtin.command: >-
+    grep -rnw oldname /etc/passwd /etc/shadow /etc/group /etc/gshadow /etc/subuid /etc/subgid
+    /etc/sudoers.d
+  register: role_user_rename_old
+  changed_when: false
+  failed_when: role_user_rename_old.rc > 1
+
+- name: Look for the old home directory and crontab
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: [/home/oldname, /var/spool/cron/crontabs/oldname, /root/user_rename.sh]
+  register: role_user_rename_left
+
+- name: Stop the login
+  ansible.builtin.systemd_service:
+    name: role-test-login
+    state: stopped
+
+- name: Check the names
+  ansible.builtin.assert:
+    that:
+      - out[0] == ['newname:x:4101:4101:The oldname account:/home/newname:/bin/bash',
+        'oldname2:x:4102:4102:The oldname account:/home/oldname2:/bin/bash']
+      - out[1][0].split() | sort == ['adm', 'newname', 'video']
+      - out[2][0].split() | sort == ['adm', 'oldname2']
+      - out[3] == ['0']
+      - out[4] == ['newname:newname', 'newname:newname']
+      - "'newname' in out[5]"
+      - out[6] == ['0 0 1 1 * true']
+      - out[7] | length == 3
+      - role_user_rename_users.results[8].rc == 0
+      - role_user_rename_users.results[9].stdout is not search('name')
+      - role_user_rename_users.results[10].stdout is not search('name')
+      # Only the comments of the two users.
+      - role_user_rename_old.stdout_lines | length == 2
+      - role_user_rename_left.results | map(attribute='stat.exists') | select | length == 0
+      - not role_user_rename_overwrote
+  vars:
+    out: "{{ role_user_rename_users.results | map(attribute='stdout_lines') }}"

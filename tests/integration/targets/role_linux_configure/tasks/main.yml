@@ -1,0 +1,89 @@
+---
+- name: Install a package that the role must remove, and another editor
+  ansible.builtin.apt:
+    name: [hello, nano]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Read the settings before the role
+  ansible.builtin.command: &read_settings
+    argv:
+      - sh
+      - -c
+      - >-
+        readlink -f /etc/localtime; cat /etc/timezone; readlink -f /usr/bin/editor;
+        cat /etc/default/keyboard /etc/sysctl.d/99-custom.conf 2>&1; true
+  register: role_linux_configure_before
+  changed_when: false
+
+- name: Apply the role with its defaults, but a package that is quick to install
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_configure
+  vars:
+    linux_configure_packages: [acl]
+
+- name: Run the handlers now
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the settings again
+  ansible.builtin.command: *read_settings
+  register: role_linux_configure_default
+  changed_when: false
+
+- name: Read when the kernel settings were last applied
+  ansible.builtin.systemd_service:
+    name: systemd-sysctl
+  register: role_linux_configure_sysctl_before
+
+- name: Apply the role with every variable
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_configure
+  vars:
+    linux_configure_extra_packages: [tree]
+    linux_configure_undesired_packages: [hello]
+    linux_configure_editor: /usr/bin/mcedit
+    linux_configure_keyboard_layout: dk
+    linux_configure_timezone: Asia/Tokyo
+    linux_configure_sysctl:
+      vm.swappiness: 1
+
+- name: Run the handlers now
+  ansible.builtin.meta: flush_handlers
+
+# The test container may not change kernel settings. systemd still records when it last tried.
+- name: Read when the kernel settings were last applied
+  ansible.builtin.systemd_service:
+    name: systemd-sysctl
+  register: role_linux_configure_sysctl_after
+
+- name: Read the settings again
+  ansible.builtin.command:
+    argv: "{{ item }}"
+  loop:
+    - [date, -d@0, "+%Z %H"]
+    - [cat, /etc/timezone, /etc/sysctl.d/99-custom.conf]
+    - [readlink, /etc/alternatives/editor]
+    - [debconf-show, keyboard-configuration, console-setup]
+    - [grep, ^XKBLAYOUT=, /etc/default/keyboard]
+  register: role_linux_configure_after
+  changed_when: false
+
+- name: Read the packages
+  ansible.builtin.package_facts:
+
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - role_linux_configure_default.stdout == role_linux_configure_before.stdout
+      - role_linux_configure_after.results[0].stdout == 'JST 09'
+      - "role_linux_configure_after.results[1].stdout_lines[0] == 'Asia/Tokyo'"
+      - "'vm.swappiness = 1' in role_linux_configure_after.results[1].stdout_lines"
+      - role_linux_configure_after.results[2].stdout == '/usr/bin/mcedit'
+      - "role_linux_configure_after.results[3].stdout is search('keyboard-configuration/layoutcode: dk')"
+      - role_linux_configure_after.results[4].stdout == 'XKBLAYOUT="dk"'
+      - >-
+        role_linux_configure_sysctl_after.status.ConditionTimestampMonotonic | int >
+        role_linux_configure_sysctl_before.status.ConditionTimestampMonotonic | int
+      - "'hello' not in ansible_facts.packages"
+      - "'tree' in ansible_facts.packages"
+      - "'mailutils' in ansible_facts.packages"

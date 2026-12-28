@@ -1,0 +1,21 @@
+---
+argument_specs:
+  main:
+    short_description: Rename a user, also while it is logged in
+    description:
+      - Renames a user and its group, moves its home directory, and changes its name in the groups,
+        C(sudoers), C(subuid), C(subgid), and the names of its mailbox and crontab.
+      - It can rename the user Ansible connects as, such as C(ubuntu) on a new host. Make it the last
+        role of the play, and connect as the new user in the next one.
+      - The user keeps its number, password, SSH keys and running processes.
+      - Does nothing when the user already has the new name.
+      - Other files that contain the old name are not changed.
+    options:
+      user_rename_from:
+        type: str
+        required: true
+        description: Name of the user now. It can have lower-case letters, digits, V(_) and V(-).
+      user_rename_to:
+        type: str
+        required: true
+        description: New name of the user. No user or group can have it already.

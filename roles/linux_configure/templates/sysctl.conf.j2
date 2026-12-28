@@ -1,0 +1,4 @@
+# Managed by Ansible, role lemchenet.system.linux_configure.
+{% for key, value in linux_configure_sysctl | dictsort %}
+{{ key }} = {{ value }}
+{% endfor %}

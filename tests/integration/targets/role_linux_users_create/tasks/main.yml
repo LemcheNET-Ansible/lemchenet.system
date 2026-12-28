@@ -1,0 +1,75 @@
+---
+- name: Create a key to log in with
+  ansible.builtin.command: ssh-keygen -q -t ed25519 -N '' -f /root/role_linux_users_create
+  args:
+    creates: /root/role_linux_users_create
+
+- name: Read the public key
+  ansible.builtin.slurp:
+    src: /root/role_linux_users_create.pub
+  register: role_linux_users_create_key
+
+- name: Apply the role
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_users_create
+  vars:
+    linux_users_create_users:
+      - username: first.user
+        uid: 4001
+        groups: [adm, video]
+        ssh_pub_key: "{{ role_linux_users_create_key.content | b64decode }}"
+        sudo: true
+      - username: second
+
+- name: Log in over SSH and run a command with sudo
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - /root/role_linux_users_create
+      - -oBatchMode=yes
+      - -oStrictHostKeyChecking=no
+      - -oUserKnownHostsFile=/dev/null
+      - first.user@localhost
+      - id -u; id -nG; echo $SHELL; sudo -n id -u
+  register: role_linux_users_create_login
+  changed_when: false
+
+- name: Try sudo as the user who may not use it
+  ansible.builtin.command: runuser -u second -- sudo -n true
+  register: role_linux_users_create_second
+  changed_when: false
+  failed_when: role_linux_users_create_second.rc == 0
+
+- name: Apply the role without a value for sudo
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_users_create
+  vars:
+    linux_users_create_users:
+      - username: first.user
+
+- name: Use sudo, which must still work
+  ansible.builtin.command: runuser -u first.user -- sudo -n true
+  changed_when: false
+
+- name: Take sudo away
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_users_create
+  vars:
+    linux_users_create_users:
+      - username: first.user
+        sudo: false
+
+- name: Use sudo, which must not work now
+  ansible.builtin.command: runuser -u first.user -- sudo -n true
+  register: role_linux_users_create_removed
+  changed_when: false
+  failed_when: role_linux_users_create_removed.rc == 0
+
+- name: Check the login
+  ansible.builtin.assert:
+    that:
+      - role_linux_users_create_login.stdout_lines[0] == '4001'
+      - role_linux_users_create_login.stdout_lines[1].split() | sort == ['adm', 'first.user', 'video']
+      - role_linux_users_create_login.stdout_lines[2] == '/bin/bash'
+      - role_linux_users_create_login.stdout_lines[3] == '0'

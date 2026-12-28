@@ -1,0 +1,11 @@
+---
+- name: Reconfigure keyboard-configuration
+  ansible.builtin.command: dpkg-reconfigure --frontend=noninteractive keyboard-configuration
+  changed_when: true
+  become: true
+
+- name: Apply kernel settings
+  ansible.builtin.systemd_service:
+    name: systemd-sysctl
+    state: restarted
+  become: true
