@@ -10,11 +10,20 @@ argument_specs:
         type: str
         default: ""
         description:
-          - Host to send all logs to, over TCP. Not used when O(rsyslog_install_receive) is V(true).
+          - Host to send this host's own logs to, over TCP. Lines that it receives from other hosts are not sent on.
+      rsyslog_install_server_port:
+        type: int
+        description: Port to send to. O(rsyslog_install_port) when you leave it out.
+      rsyslog_install_queue_size:
+        type: str
+        default: 500m
+        description:
+          - Disk space for lines that wait while the server cannot be reached, for example V(500m) or V(1g).
+            When it is full, new lines are not sent, but they are still in the local log files.
       rsyslog_install_port:
         type: int
         default: 514
-        description: Port to send to, or to receive on.
+        description: Port to receive on, and to send to when O(rsyslog_install_server_port) is not set.
       rsyslog_install_receive:
         type: bool
         default: false

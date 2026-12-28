@@ -1,5 +1,7 @@
 ---
 rsyslog_install_server: ""
+rsyslog_install_server_port: "{{ rsyslog_install_port }}"
+rsyslog_install_queue_size: 500m
 rsyslog_install_port: 514
 rsyslog_install_receive: false
 rsyslog_install_split_logs: []

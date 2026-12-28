@@ -5,6 +5,16 @@ input(type="imudp" port="{{ rsyslog_install_port }}")
 
 module(load="imtcp")
 input(type="imtcp" port="{{ rsyslog_install_port }}")
-{% else %}
-*.* @@{{ rsyslog_install_server }}:{{ rsyslog_install_port }}
+{% endif %}
+{% if rsyslog_install_server | length > 0 %}
+
+# Only this host's own lines: what it receives from others is not sent on. The lines wait in a queue of
+# their own, on disk if need be, while the server is away. A full queue drops lines, and never blocks the
+# local log files.
+if $inputname != "imudp" and $inputname != "imtcp" then {
+  action(type="omfwd" target="{{ rsyslog_install_server }}" port="{{ rsyslog_install_server_port }}" protocol="tcp"
+         action.resumeRetryCount="-1"
+         queue.type="LinkedList" queue.filename="loghost" queue.maxDiskSpace="{{ rsyslog_install_queue_size }}"
+         queue.saveOnShutdown="on" queue.timeoutEnqueue="0")
+}
 {% endif %}

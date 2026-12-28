@@ -4,6 +4,20 @@ lemchenet.system Release Notes
 
 .. contents:: Topics
 
+v0.3.0
+======
+
+Major Changes
+-------------
+
+- rsyslog_install role - a host that receives logs now also sends its own logs to ``rsyslog_install_server`` when that is set. Before, the variable was not used on a receiver. Leave it empty there to keep the old behaviour. Received lines are never sent on.
+
+Minor Changes
+-------------
+
+- rsyslog_install role - add ``rsyslog_install_server_port`` and ``rsyslog_install_queue_size``.
+- rsyslog_install role - lines wait in a queue, on disk if need be, while the log server cannot be reached. Before, they were lost, and a server that did not answer could hold up the local log files.
+
 v0.2.0
 ======
 
