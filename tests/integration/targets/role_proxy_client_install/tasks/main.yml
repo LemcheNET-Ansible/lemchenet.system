@@ -1,0 +1,72 @@
+---
+- name: Test the role, then remove the proxy, which does not exist
+  block:
+    - name: Apply the role with every variable
+      ansible.builtin.include_role:
+        name: lemchenet.system.proxy_client_install
+      vars:
+        proxy_client_install_http: http://proxy1.example.com:3128
+        proxy_client_install_https: http://proxy2.example.com:3128
+        proxy_client_install_ftp: http://proxy3.example.com:3128
+        proxy_client_install_exceptions: [localhost, "*.example.com"]
+
+    - name: Read the proxy variables in a login shell
+      ansible.builtin.command: env -i bash -lc env
+      register: role_proxy_client_install_all_shell
+      changed_when: false
+
+    - name: Read the settings APT uses
+      ansible.builtin.command: apt-config dump
+      register: role_proxy_client_install_all_apt
+      changed_when: false
+
+    - name: Check every setting
+      ansible.builtin.assert:
+        that:
+          - "'http_proxy=http://proxy1.example.com:3128' in role_proxy_client_install_all_shell.stdout_lines"
+          - "'https_proxy=http://proxy2.example.com:3128' in role_proxy_client_install_all_shell.stdout_lines"
+          - "'ftp_proxy=http://proxy3.example.com:3128' in role_proxy_client_install_all_shell.stdout_lines"
+          - "'no_proxy=localhost,*.example.com' in role_proxy_client_install_all_shell.stdout_lines"
+          - >-
+            'Acquire::http::proxy "http://proxy1.example.com:3128";' in role_proxy_client_install_all_apt.stdout_lines
+          - >-
+            'Acquire::https::proxy "http://proxy2.example.com:3128";' in role_proxy_client_install_all_apt.stdout_lines
+          - >-
+            'Acquire::ftp::proxy "http://proxy3.example.com:3128";' in role_proxy_client_install_all_apt.stdout_lines
+
+    - name: Apply the role with only an HTTP proxy
+      ansible.builtin.include_role:
+        name: lemchenet.system.proxy_client_install
+      vars:
+        proxy_client_install_http: http://proxy1.example.com:3128
+
+    - name: Read the proxy variables in a login shell
+      ansible.builtin.command: env -i bash -lc env
+      register: role_proxy_client_install_http_shell
+      changed_when: false
+
+    - name: Read the settings APT uses
+      ansible.builtin.command: apt-config dump
+      register: role_proxy_client_install_http_apt
+      changed_when: false
+
+    - name: Check that only the HTTP proxy is set
+      ansible.builtin.assert:
+        that:
+          - "'http_proxy=http://proxy1.example.com:3128' in role_proxy_client_install_http_shell.stdout_lines"
+          - >-
+            role_proxy_client_install_http_shell.stdout_lines
+            | select('match', '(https|ftp|no)_proxy=') | length == 0
+          - >-
+            'Acquire::http::proxy "http://proxy1.example.com:3128";' in role_proxy_client_install_http_apt.stdout_lines
+          - >-
+            role_proxy_client_install_http_apt.stdout_lines
+            | select('match', '(?i)Acquire::(https|ftp)::proxy ') | length == 0
+  always:
+    - name: Remove the settings
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/profile.d/proxy.sh
+        - /etc/apt/apt.conf.d/99proxy

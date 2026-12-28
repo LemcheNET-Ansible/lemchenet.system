@@ -1,0 +1,10 @@
+---
+argument_specs:
+  main:
+    short_description: Remove packages used to add APT repositories
+    description:
+      - Removes C(apt-transport-https) and C(ca-certificates). It has no variables.
+      - APT also removes every package that depends on them. Without C(ca-certificates), programs on
+        the host can no longer verify HTTPS servers.
+      - It leaves C(gnupg2) and C(software-properties-common), and the repositories, in place.
+    options: {}

@@ -1,0 +1,13 @@
+---
+argument_specs:
+  main:
+    short_description: Get the user who runs Ansible on the control node
+    description:
+      - Reads the user and groups that run Ansible on the control node, and sets them as facts for every
+        host in the play. It has no variables and changes nothing.
+      - C(ansible_local_user_get_uid) and C(ansible_local_user_get_name) are the user's ID and name.
+      - C(ansible_local_user_get_gid) and C(ansible_local_user_get_group) are the ID and name of the
+        user's primary group.
+      - C(ansible_local_user_get_groups) is a list with the names of all the user's groups.
+      - It never uses C(become), so the facts describe the user who started Ansible, not root.
+    options: {}

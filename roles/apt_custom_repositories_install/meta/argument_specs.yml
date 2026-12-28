@@ -1,0 +1,8 @@
+---
+argument_specs:
+  main:
+    short_description: Install the packages needed to add APT repositories
+    description:
+      - Installs C(apt-transport-https), C(ca-certificates), C(gnupg2) and
+        C(software-properties-common). It has no variables, and adds no repository itself.
+    options: {}

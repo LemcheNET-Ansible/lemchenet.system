@@ -1,0 +1,24 @@
+---
+- name: Remove packages the role installs
+  ansible.builtin.apt:
+    name: [apt-transport-https, gnupg2, software-properties-common]
+    state: absent
+
+- name: Apply the role
+  ansible.builtin.include_role:
+    name: lemchenet.system.apt_custom_repositories_install
+
+- name: List the installed packages
+  ansible.builtin.package_facts:
+
+- name: Check that every package is installed
+  ansible.builtin.assert:
+    that: item in ansible_facts.packages
+  loop: [apt-transport-https, ca-certificates, gnupg2, software-properties-common]
+
+- name: Run the tools for keys and repositories
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - gpg --version
+    - add-apt-repository --help
+  changed_when: false

@@ -1,0 +1,28 @@
+---
+- name: Get the user on the control node
+  delegate_to: localhost
+  connection: local
+  run_once: true
+  # Without this, a play with become would get root.
+  become: false
+  block:
+    - name: Get the IDs and names
+      ansible.builtin.shell:
+        cmd: >
+          id --user &&
+          id --user --name &&
+          id --group &&
+          id --group --name &&
+          id --groups --name
+      register: ansible_local_user_get_result
+      changed_when: false
+      # Read-only; without it --check skips the command and the next task has no output.
+      check_mode: false
+
+    - name: Set the facts
+      ansible.builtin.set_fact:
+        ansible_local_user_get_uid: "{{ ansible_local_user_get_result.stdout_lines[0] }}"
+        ansible_local_user_get_name: "{{ ansible_local_user_get_result.stdout_lines[1] }}"
+        ansible_local_user_get_gid: "{{ ansible_local_user_get_result.stdout_lines[2] }}"
+        ansible_local_user_get_group: "{{ ansible_local_user_get_result.stdout_lines[3] }}"
+        ansible_local_user_get_groups: "{{ ansible_local_user_get_result.stdout_lines[4].split(' ') }}"

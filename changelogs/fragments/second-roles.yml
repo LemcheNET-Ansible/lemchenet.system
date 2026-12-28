@@ -1,0 +1,31 @@
+---
+major_changes:
+  - >-
+    ansible_local_user_get role - get the user who runs Ansible on the control node. Copied from
+    ansible-role-ansible_local_user v1.0.1. The facts ``ansible_local_user_uid``,
+    ``ansible_local_user_id``, ``ansible_local_group_uid``, ``ansible_local_group_id`` and
+    ``ansible_local_groups`` are now ``ansible_local_user_get_uid``, ``ansible_local_user_get_name``,
+    ``ansible_local_user_get_gid``, ``ansible_local_user_get_group`` and
+    ``ansible_local_user_get_groups``.
+  - >-
+    apt_custom_repositories_install role - install the packages needed to add APT repositories. Copied
+    from ansible-role-apt_custom_repositories_install v1.0.0.
+  - >-
+    apt_custom_repositories_uninstall role - remove packages used to add APT repositories. Copied
+    from ansible-role-apt_custom_repositories_uninstall v1.0.0.
+  - >-
+    proxy_client_install role - set the proxy for login shells and APT. Copied from
+    ansible-role-proxy_client_install v1.0.0. The variables ``http_proxy``, ``https_proxy``,
+    ``ftp_proxy`` and ``no_proxy`` are now ``proxy_client_install_http``,
+    ``proxy_client_install_https``, ``proxy_client_install_ftp`` and
+    ``proxy_client_install_exceptions``, and all of them are optional.
+  - >-
+    proxy_client_uninstall role - remove the proxy settings for login shells and APT. Copied from
+    ansible-role-proxy_client_uninstall v1.0.0.
+bugfixes:
+  - >-
+    ansible_local_user_get role - never use ``become``. In a play with ``become`` the old role
+    returned root instead of the user who runs Ansible.
+  - >-
+    proxy_client_install role - quote the values in ``/etc/profile.d/proxy.sh``, so that the shell
+    does not interpret special characters in them.

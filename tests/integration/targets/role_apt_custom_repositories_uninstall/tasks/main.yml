@@ -1,0 +1,25 @@
+---
+- name: Test the role, then put back what the container had
+  block:
+    - name: Install what the role removes
+      ansible.builtin.apt:
+        name: [apt-transport-https, ca-certificates]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: lemchenet.system.apt_custom_repositories_uninstall
+
+    - name: List the installed packages
+      ansible.builtin.package_facts:
+
+    - name: Check that both packages are gone
+      ansible.builtin.assert:
+        that:
+          - "'apt-transport-https' not in ansible_facts.packages"
+          - "'ca-certificates' not in ansible_facts.packages"
+  always:
+    - name: Install ca-certificates again
+      ansible.builtin.apt:
+        name: ca-certificates

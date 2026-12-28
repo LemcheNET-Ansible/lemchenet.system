@@ -1,0 +1,5 @@
+---
+proxy_client_install_http: ""
+proxy_client_install_https: ""
+proxy_client_install_ftp: ""
+proxy_client_install_exceptions: []

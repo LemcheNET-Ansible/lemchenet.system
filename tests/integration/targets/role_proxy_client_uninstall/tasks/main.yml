@@ -1,0 +1,26 @@
+---
+- name: Set a proxy
+  ansible.builtin.include_role:
+    name: lemchenet.system.proxy_client_install
+  vars:
+    proxy_client_install_http: http://proxy.example.com:3128
+
+- name: Apply the role
+  ansible.builtin.include_role:
+    name: lemchenet.system.proxy_client_uninstall
+
+- name: Read the proxy variables in a login shell
+  ansible.builtin.command: env -i bash -lc env
+  register: role_proxy_client_uninstall_shell
+  changed_when: false
+
+- name: Read the settings APT uses
+  ansible.builtin.command: apt-config dump
+  register: role_proxy_client_uninstall_apt
+  changed_when: false
+
+- name: Check that no proxy is set
+  ansible.builtin.assert:
+    that:
+      - "'_proxy=' not in role_proxy_client_uninstall_shell.stdout"
+      - "'proxy.example.com' not in role_proxy_client_uninstall_apt.stdout"

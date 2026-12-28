@@ -1,0 +1,8 @@
+---
+- name: Uninstall the packages used to add a custom repository
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+    state: absent
+  become: true

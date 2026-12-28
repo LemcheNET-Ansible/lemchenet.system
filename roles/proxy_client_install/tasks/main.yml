@@ -1,0 +1,18 @@
+---
+- name: Set the proxy for login shells
+  ansible.builtin.template:
+    src: proxy.sh.j2
+    dest: /etc/profile.d/proxy.sh
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Set the proxy for APT
+  ansible.builtin.template:
+    src: 99proxy.j2
+    dest: /etc/apt/apt.conf.d/99proxy
+    owner: root
+    group: root
+    mode: "0644"
+  become: true

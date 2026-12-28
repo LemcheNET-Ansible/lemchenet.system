@@ -1,0 +1,48 @@
+---
+- name: Read the user who runs the test from Python
+  delegate_to: localhost
+  connection: local
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -c
+      - >-
+        import grp, json, os, pwd;
+        print(json.dumps([str(os.getuid()), pwd.getpwuid(os.getuid()).pw_name, str(os.getgid()),
+        grp.getgrgid(os.getgid()).gr_name,
+        sorted(grp.getgrgid(g).gr_name for g in {os.getgid(), *os.getgroups()})]))
+  register: role_ansible_local_user_get_expected
+  changed_when: false
+
+- name: Apply the role while the id command fails on the target
+  block:
+    - name: Put a failing id command first in the PATH of the target
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+          exit 1
+        dest: /usr/local/bin/id
+        mode: "0755"
+
+    - name: Apply the role as another user, which it must ignore
+      ansible.builtin.include_role:
+        name: lemchenet.system.ansible_local_user_get
+        apply:
+          become: true
+          become_user: nobody
+  always:
+    - name: Remove the failing id command
+      ansible.builtin.file:
+        path: /usr/local/bin/id
+        state: absent
+
+- name: Compare the facts
+  ansible.builtin.assert:
+    that:
+      - ansible_local_user_get_uid == expected[0]
+      - ansible_local_user_get_name == expected[1]
+      - ansible_local_user_get_gid == expected[2]
+      - ansible_local_user_get_group == expected[3]
+      - ansible_local_user_get_groups | sort == expected[4]
+  vars:
+    expected: "{{ role_ansible_local_user_get_expected.stdout | from_json }}"
