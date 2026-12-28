@@ -1,0 +1,111 @@
+---
+- name: Make up passwords
+  ansible.builtin.set_fact:
+    role_password_reset_words: "{{ [random[:20], random[20:40], random[40:]] }}"
+  vars:
+    random: "{{ lookup('ansible.builtin.password', '/dev/null', length=60, chars=['ascii_letters', 'digits']) }}"
+
+- name: Check that they differ
+  ansible.builtin.assert:
+    that: role_password_reset_words | unique | length == 3
+
+- name: Test the role, then remove what the test added
+  vars:
+    old_password: "{{ role_password_reset_words[0] }}"
+    new_password: "{{ role_password_reset_words[1] }}"
+  block:
+    - name: Let users log in with a password
+      ansible.builtin.copy:
+        content: "PasswordAuthentication yes\n"
+        dest: /etc/ssh/sshd_config.d/00-role-test.conf
+        mode: "0644"
+
+    - name: Load the setting
+      ansible.builtin.systemd_service:
+        name: ssh
+        state: reloaded
+
+    - name: Create users
+      ansible.builtin.user:
+        name: "{{ item }}"
+        shell: /bin/bash
+      loop: [expired, valid]
+
+    - name: Set their passwords
+      ansible.builtin.command:
+        cmd: chpasswd
+        stdin: "expired:{{ old_password }}\nvalid:{{ old_password }}"
+      changed_when: false
+
+    - name: Demand a new password at the first login
+      ansible.builtin.command: chage -d 0 expired
+      changed_when: false
+
+    - name: Apply the role twice for each user
+      ansible.builtin.include_role:
+        name: lemchenet.system.password_reset
+      vars:
+        password_reset_user: "{{ item }}"
+        password_reset_old_password: "{{ old_password }}"
+        password_reset_new_password: "{{ new_password }}"
+      loop: [expired, valid, expired, valid]
+
+    - name: Log in with the passwords
+      ansible.builtin.command:
+        argv:
+          - sshpass
+          - -p
+          - "{{ item.1 }}"
+          - ssh
+          - -oStrictHostKeyChecking=no
+          - -oUserKnownHostsFile=/dev/null
+          - -oPubkeyAuthentication=no
+          - -oControlPath=none
+          - "{{ item.0 }}@{{ ansible_host }}"
+          - id -un
+      delegate_to: localhost
+      loop: "{{ ['expired', 'valid'] | product([new_password, old_password]) }}"
+      register: role_password_reset_login
+      changed_when: false
+      failed_when: false
+
+    - name: Give the first password, which is wrong by now, as the old one
+      block:
+        - name: Apply the role
+          ansible.builtin.include_role:
+            name: lemchenet.system.password_reset
+          vars:
+            password_reset_user: valid
+            password_reset_old_password: "{{ old_password }}"
+            password_reset_new_password: "{{ role_password_reset_words[2] }}"
+
+        - name: Record that the role did not fail
+          ansible.builtin.set_fact:
+            role_password_reset_wrong: accepted
+      rescue:
+        - name: Record that the role failed
+          ansible.builtin.set_fact:
+            role_password_reset_wrong: refused
+
+    - name: Check the logins
+      ansible.builtin.assert:
+        that:
+          - role_password_reset_login.results | map(attribute='stdout') == ['expired', '', 'valid', '']
+          - role_password_reset_wrong == 'refused'
+  always:
+    - name: Remove the users
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: absent
+        remove: true
+      loop: [expired, valid]
+
+    - name: Remove the setting
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/00-role-test.conf
+        state: absent
+
+    - name: Load the original settings
+      ansible.builtin.systemd_service:
+        name: ssh
+        state: reloaded

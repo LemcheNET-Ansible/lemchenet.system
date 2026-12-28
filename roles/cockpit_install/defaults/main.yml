@@ -1,0 +1,10 @@
+---
+cockpit_install_packages:
+  - cockpit-bridge
+  - cockpit-doc
+  - cockpit-packagekit
+  - cockpit-storaged
+  - cockpit-system
+  - cockpit-ws
+cockpit_install_certificate: ""
+cockpit_install_certificate_key: ""

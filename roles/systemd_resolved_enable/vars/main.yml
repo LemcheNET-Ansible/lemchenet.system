@@ -1,0 +1,3 @@
+---
+# Only for the test, whose container cannot replace /etc/resolv.conf.
+systemd_resolved_enable_file: /etc/resolv.conf

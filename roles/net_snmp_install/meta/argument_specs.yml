@@ -1,0 +1,49 @@
+---
+argument_specs:
+  main:
+    short_description: Install the SNMP agent with one read-only community
+    description:
+      - Installs Net-SNMP and lets one client read a part of the values over SNMPv2c, which is not encrypted.
+      - Replaces C(/etc/snmp/snmpd.conf). Files in C(/etc/snmp/snmpd.conf.d) are not used.
+      - The firewall is not changed.
+    options:
+      net_snmp_install_community:
+        type: str
+        required: true
+        description: Community, which works as a password. It cannot contain spaces.
+      net_snmp_install_packages:
+        type: list
+        elements: str
+        default: [snmp, snmpd, snmptrapd]
+        description: Packages to install. The list must contain C(snmpd).
+      net_snmp_install_address:
+        type: str
+        default: 127.0.0.1
+        description: IPv4 address of the host to answer on.
+      net_snmp_install_client:
+        type: str
+        default: 127.0.0.1
+        description: IPv4 address or network that can read the values.
+      net_snmp_install_location:
+        type: str
+        default: ""
+        description: Where the host is.
+      net_snmp_install_contact:
+        type: str
+        default: ""
+        description: Who manages the host.
+      net_snmp_install_name:
+        type: str
+        description: Name the host reports. The default is its full name.
+      net_snmp_install_view:
+        type: list
+        elements: str
+        default:
+          - .1.3.6.1.2.1.1
+          - .1.3.6.1.2.1.2
+          - .1.3.6.1.2.1.25
+          - .1.3.6.1.2.1.31
+          - .1.3.6.1.4.1.2021
+        description:
+          - Parts of the tree the client can read. The default is the system, network interfaces, host
+            resources, and load, memory and disks.

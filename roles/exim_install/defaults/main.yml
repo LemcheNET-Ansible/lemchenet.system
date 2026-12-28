@@ -1,0 +1,8 @@
+---
+exim_install_type: local
+exim_install_smarthost: ""
+exim_install_domains: []
+exim_install_mailname: "{{ ansible_facts.fqdn }}"
+exim_install_aliases: {}
+exim_install_certificate: ""
+exim_install_certificate_key: ""

@@ -1,0 +1,16 @@
+# Managed by Ansible, role lemchenet.system.exim_install.
+mailer-daemon: postmaster
+postmaster: root
+nobody: root
+hostmaster: root
+usenet: root
+news: root
+webmaster: root
+www: root
+ftp: root
+abuse: root
+noc: root
+security: root
+{% for name, recipients in exim_install_aliases | dictsort %}
+{{ name }}: {{ recipients | join(', ') }}
+{% endfor %}

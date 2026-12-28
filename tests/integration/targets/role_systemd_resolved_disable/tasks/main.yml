@@ -1,0 +1,115 @@
+---
+- name: Test the role, then remove what the test added
+  block:
+    - name: Create a folder for the test
+      ansible.builtin.file:
+        path: /root/role_test
+        state: directory
+        mode: "0755"
+
+    # The real service cannot run in the test container.
+    - name: Install a service with the name of systemd-resolved
+      ansible.builtin.copy:
+        content: |
+          [Service]
+          ExecStart=/usr/bin/sleep infinity
+          [Install]
+          WantedBy=multi-user.target
+        dest: /etc/systemd/system/systemd-resolved.service
+        mode: "0644"
+
+    - name: Install NetworkManager without starting it
+      ansible.builtin.apt:
+        name: network-manager
+        policy_rc_d: 101
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install a service that records when it is reloaded
+      ansible.builtin.copy:
+        content: |
+          [Service]
+          ExecStart=/usr/bin/sleep infinity
+          ExecReload=/usr/bin/touch /root/role_test/reloaded
+        dest: /etc/systemd/system/NetworkManager.service
+        mode: "0644"
+
+    - name: Start both services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: started
+        enabled: "{{ item == 'systemd-resolved' }}"
+        daemon_reload: true
+      loop: [systemd-resolved, NetworkManager]
+
+    - name: Create the file systemd-resolved writes
+      ansible.builtin.copy:
+        content: "nameserver 127.0.0.53\n"
+        dest: /root/role_test/stub-resolv.conf
+        mode: "0644"
+
+    - name: Link resolv.conf to it
+      ansible.builtin.file:
+        src: stub-resolv.conf
+        dest: /root/role_test/resolv.conf
+        state: link
+
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: lemchenet.system.systemd_resolved_disable
+      vars:
+        systemd_resolved_disable_file: /root/role_test/resolv.conf
+        systemd_resolved_disable_servers: [192.0.2.53, "2001:db8::53"]
+        systemd_resolved_disable_search: [example.com, example.net]
+
+    - name: Run the handlers now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Read the files
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - grep -v ^# /root/role_test/resolv.conf
+        - cat /root/role_test/stub-resolv.conf
+        - NetworkManager --print-config
+        - stat -c %F /root/role_test/resolv.conf /root/role_test/reloaded
+      register: role_systemd_resolved_disable_files
+      changed_when: false
+
+    - name: Read the state of the service
+      ansible.builtin.systemd_service:
+        name: systemd-resolved
+      register: role_systemd_resolved_disable_service
+
+    - name: Check the files and the service
+      ansible.builtin.assert:
+        that:
+          - out[0] == ['nameserver 192.0.2.53', 'nameserver 2001:db8::53', 'search example.com example.net']
+          - out[1] == ['nameserver 127.0.0.53']
+          - "'dns=none' in out[2]"
+          - out[3] == ['regular file', 'regular empty file']
+          - role_systemd_resolved_disable_service.status.ActiveState == 'inactive'
+          - role_systemd_resolved_disable_service.status.UnitFileState == 'disabled'
+      vars:
+        out: "{{ role_systemd_resolved_disable_files.results | map(attribute='stdout_lines') }}"
+  always:
+    - name: Stop the services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop: [systemd-resolved, NetworkManager]
+      failed_when: false
+
+    - name: Remove the files of the test
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/systemd-resolved.service
+        - /etc/systemd/system/NetworkManager.service
+        - /etc/NetworkManager/conf.d/disable-systemd-resolved.conf
+        - /root/role_test
+
+    - name: Load the original services
+      ansible.builtin.systemd_service:
+        daemon_reload: true

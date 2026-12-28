@@ -1,0 +1,108 @@
+---
+- name: Test the role, then remove what the test added
+  block:
+    - name: Create a folder for the test
+      ansible.builtin.file:
+        path: /root/role_test
+        state: directory
+        mode: "0755"
+
+    # The real service cannot run in the test container.
+    - name: Install a service with the name of systemd-resolved
+      ansible.builtin.copy:
+        content: |
+          [Service]
+          ExecStart=/usr/bin/sleep infinity
+          [Install]
+          WantedBy=multi-user.target
+        dest: /etc/systemd/system/systemd-resolved.service
+        mode: "0644"
+
+    - name: Install NetworkManager without starting it
+      ansible.builtin.apt:
+        name: network-manager
+        policy_rc_d: 101
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install a service that records when it is reloaded
+      ansible.builtin.copy:
+        content: |
+          [Service]
+          ExecStart=/usr/bin/sleep infinity
+          ExecReload=/usr/bin/touch /root/role_test/reloaded
+        dest: /etc/systemd/system/NetworkManager.service
+        mode: "0644"
+
+    - name: Start NetworkManager
+      ansible.builtin.systemd_service:
+        name: NetworkManager
+        state: started
+        daemon_reload: true
+
+    - name: Create the files of the role that disables systemd-resolved
+      ansible.builtin.copy:
+        content: "[main]\ndns=none\n"
+        dest: "{{ item }}"
+        mode: "0644"
+      loop:
+        - /etc/NetworkManager/conf.d/disable-systemd-resolved.conf
+        - /root/role_test/resolv.conf
+
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: lemchenet.system.systemd_resolved_enable
+      vars:
+        systemd_resolved_enable_file: /root/role_test/resolv.conf
+
+    - name: Run the handlers now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Read the files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /root/role_test/resolv.conf
+        - /etc/NetworkManager/conf.d/disable-systemd-resolved.conf
+        - /root/role_test/reloaded
+        - /usr/lib/systemd/systemd-resolved
+      register: role_systemd_resolved_enable_files
+
+    - name: Read the state of the service
+      ansible.builtin.systemd_service:
+        name: systemd-resolved
+      register: role_systemd_resolved_enable_service
+
+    - name: Check the files and the service
+      ansible.builtin.assert:
+        that:
+          - files[0].lnk_target == '../run/systemd/resolve/stub-resolv.conf'
+          - not files[1].exists
+          - files[2].exists
+          - files[3].exists
+          - role_systemd_resolved_enable_service.status.ActiveState == 'active'
+          - role_systemd_resolved_enable_service.status.UnitFileState == 'enabled'
+      vars:
+        files: "{{ role_systemd_resolved_enable_files.results | map(attribute='stat') }}"
+  always:
+    - name: Stop the services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop: [systemd-resolved, NetworkManager]
+      failed_when: false
+
+    - name: Remove the files of the test
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/systemd-resolved.service
+        - /etc/systemd/system/NetworkManager.service
+        - /etc/NetworkManager/conf.d/disable-systemd-resolved.conf
+        - /root/role_test
+
+    - name: Load the original services
+      ansible.builtin.systemd_service:
+        daemon_reload: true

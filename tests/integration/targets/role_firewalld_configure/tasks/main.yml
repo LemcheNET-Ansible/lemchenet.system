@@ -1,0 +1,89 @@
+---
+- name: Test the role, then remove firewalld
+  block:
+    - name: Install firewalld, which cannot run in the test container
+      ansible.builtin.apt:
+        name: firewalld
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Put an interface in another zone, from which the role must move it
+      ansible.builtin.command: firewall-offline-cmd --zone=home --change-interface=eth8
+      changed_when: false
+
+    - name: Apply the role twice
+      ansible.builtin.include_role:
+        name: lemchenet.system.firewalld_configure
+      vars:
+        firewalld_configure_zones: &zones
+          - name: internal
+            services: [ssh, snmp]
+            ports: [8080/tcp]
+            icmp_blocks: [echo-request]
+            sources: [192.0.2.0/24]
+            interfaces: [eth8]
+          - name: work
+            interfaces: [eth9]
+      loop: [first, second]
+
+    - name: Read the zones
+      ansible.builtin.command: "firewall-offline-cmd --zone={{ item }} --list-all"
+      loop: [internal, work, home]
+      register: role_firewalld_configure_zones
+      changed_when: false
+
+    - name: Check the zones
+      ansible.builtin.assert:
+        that:
+          - zones[0] is search('(?m)^  interfaces. eth8$')
+          - zones[0] is search('(?m)^  sources. 192.0.2.0/24$')
+          - zones[0] is search('(?m)^  services. .*snmp')
+          - zones[0] is search('(?m)^  ports. 8080/tcp$')
+          - zones[0] is search('(?m)^  icmp-blocks. echo-request$')
+          - zones[1] is search('(?m)^  interfaces. eth9$')
+          - zones[2] is not search('eth8')
+      vars:
+        zones: "{{ role_firewalld_configure_zones.results | map(attribute='stdout') }}"
+
+    # It runs, and has everything except the service snmp.
+    - name: Act as a running firewalld and record the changes
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+          case "$*" in
+          --state) exit 0 ;;
+          *--query-service=snmp) exit 1 ;;
+          *--query-*) exit 0 ;;
+          *) echo "$*" >> /root/firewall_calls ;;
+          esac
+        dest: /usr/local/bin/firewall-cmd
+        mode: "0755"
+
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: lemchenet.system.firewalld_configure
+      vars:
+        firewalld_configure_zones: *zones
+
+    - name: Read the changes
+      ansible.builtin.slurp:
+        src: /root/firewall_calls
+      register: role_firewalld_configure_calls
+
+    - name: Check that the service was allowed now and for the next start
+      ansible.builtin.assert:
+        that: >-
+          (role_firewalld_configure_calls.content | b64decode).splitlines() ==
+          ['--zone=internal --add-service=snmp', '--permanent --zone=internal --add-service=snmp']
+  always:
+    - name: Remove firewalld
+      ansible.builtin.apt:
+        name: firewalld
+        state: absent
+        purge: true
+
+    - name: Remove the files of the test
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: [/usr/local/bin/firewall-cmd, /root/firewall_calls]

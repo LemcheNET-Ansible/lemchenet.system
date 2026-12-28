@@ -1,0 +1,29 @@
+---
+- name: Use systemd-resolved
+  become: true
+  block:
+    - name: Install systemd-resolved
+      ansible.builtin.apt:
+        name: systemd-resolved
+        cache_valid_time: 3600
+        update_cache: true
+
+    - name: Enable and start systemd-resolved
+      ansible.builtin.systemd_service:
+        name: systemd-resolved
+        enabled: true
+        state: started
+
+    # Replaces the file in one step, so the host always has a working one.
+    - name: Link resolv.conf to systemd-resolved
+      ansible.builtin.file:
+        path: "{{ systemd_resolved_enable_file }}"
+        src: ../run/systemd/resolve/stub-resolv.conf
+        state: link
+        force: true
+
+    - name: Let NetworkManager use systemd-resolved
+      ansible.builtin.file:
+        path: /etc/NetworkManager/conf.d/disable-systemd-resolved.conf
+        state: absent
+      notify: Reload NetworkManager

@@ -1,0 +1,7 @@
+---
+# The socket starts it again for the next visitor, with the new certificate.
+- name: Stop Cockpit
+  ansible.builtin.systemd_service:
+    name: cockpit.service
+    state: stopped
+  become: true

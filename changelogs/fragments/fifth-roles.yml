@@ -1,0 +1,61 @@
+---
+major_changes:
+  - >-
+    cockpit_install role - install Cockpit, with your own certificate if you have one. Copied from
+    ansible-role-cockpit_install v1.0.1. ``cockpit_packages`` is now the list
+    ``cockpit_install_packages``, the same for every distribution. Set ``cockpit_install_certificate`` and
+    ``cockpit_install_certificate_key`` to files on the host. The role no longer runs linux_certificates
+    first.
+  - >-
+    exim_install role - install Exim and choose where mail goes. Copied from ansible-role-exim_install
+    v1.0.2. The variables ``exim_configtype`` and ``mail_exchange_fqdn`` are now ``exim_install_type``
+    and ``exim_install_smarthost``. The default type is ``local`` instead of ``satellite``.
+    ``exim_install_domains`` and ``exim_install_aliases`` replace ``vlans``,
+    ``notification_email_address``, ``notification_email_alias`` and ``notification_recipients``.
+    The certificate is set with ``exim_install_certificate`` and ``exim_install_certificate_key``, and the
+    role no longer runs linux_certificates first or sends a test message.
+  - >-
+    firewalld_configure role - assign interfaces and networks to firewalld zones and allow services.
+    Copied from ansible-role-firewalld_configure v1.0.0. The new list ``firewalld_configure_zones``
+    replaces ``vlans``, ``vlans_addresses`` and ``ethernet_interface_one``, and the separate task files.
+    It works on every architecture, never removes a setting, and does not run firewalld_install first.
+  - >-
+    net_snmp_install role - install the SNMP agent with one read-only community. Copied from
+    ansible-role-net_snmp_install v1.0.0. The variables ``net_snmp_install_community``, ``_client``,
+    ``_location``, ``_contact`` and ``_name`` replace ``snmp_default_configuration``, and
+    ``net_snmp_install_address`` replaces ``ethernet_interface_one``. It writes
+    ``/etc/snmp/snmpd.conf`` itself and ignores ``/etc/snmp/snmpd.conf.d``. It no longer installs
+    ``snmp-mibs-downloader``, or changes the firewall. Use firewalld_configure for that.
+  - >-
+    password_reset role - change a password over SSH, also when it has expired. Copied from
+    ansible-role-reset_password v1.0.0. The variables ``ansible_user_old``, ``ansible_ssh_pass_old`` and
+    ``ansible_ssh_pass`` are now ``password_reset_user``, ``password_reset_old_password`` and
+    ``password_reset_new_password``. It only forgets the SSH host key when
+    ``password_reset_forget_host_key`` is true.
+  - >-
+    systemd_resolved_disable role - replace systemd-resolved with fixed DNS servers. Copied from
+    ansible-role-systemd_resolved_disable v1.0.0. The variables ``dns_servers`` and
+    ``domain_search_list`` are now ``systemd_resolved_disable_servers`` and
+    ``systemd_resolved_disable_search``. ``domain_name`` is gone, because the search list overrides it.
+  - >-
+    systemd_resolved_enable role - use systemd-resolved for DNS. Copied from
+    ansible-role-systemd_resolved_enable v1.0.0. It now also installs the package.
+bugfixes:
+  - >-
+    cockpit_install role - work at all. The tasks of the old role were not valid YAML. The private key
+    can now only be read by root.
+  - >-
+    exim_install role - use the certificate. The old role copied it, but never turned encryption on.
+  - >-
+    firewalld_configure role - no longer block ping by default. The old role had a task to allow
+    ``echo-request`` that blocked it.
+  - >-
+    net_snmp_install role - remove the community ``public`` that the package sets up, and limit the
+    client to ``net_snmp_install_view``. The old role left ``public`` readable for everybody who could
+    reach the host, and its own limit had no effect.
+  - >-
+    password_reset role - work at all. The old role passed the command to the module in a way it does
+    not accept. Passwords are now kept out of the output.
+  - >-
+    systemd_resolved_disable and systemd_resolved_enable roles - reload NetworkManager, which kept its old
+    settings until it was restarted, and replace ``/etc/resolv.conf`` in one step.

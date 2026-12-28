@@ -1,0 +1,39 @@
+---
+argument_specs:
+  main:
+    short_description: Assign interfaces and networks to firewalld zones and allow services
+    description:
+      - Adds settings to zones of firewalld, which must be installed. It never removes a setting.
+      - Services and ports are allowed before interfaces and networks move to the zone.
+      - Allow C(ssh) in the zone Ansible connects through, or you lock yourself out.
+    options:
+      firewalld_configure_zones:
+        type: list
+        elements: dict
+        default: []
+        description: Zones to configure. They must exist.
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the zone, such as V(internal).
+          services:
+            type: list
+            elements: str
+            description: Services to allow, such as V(ssh).
+          ports:
+            type: list
+            elements: str
+            description: Ports to allow, such as V(8080/tcp).
+          icmp_blocks:
+            type: list
+            elements: str
+            description: ICMP messages to block. V(echo-request) stops the host from answering ping.
+          sources:
+            type: list
+            elements: str
+            description: Networks whose traffic belongs to the zone, such as V(192.0.2.0/24).
+          interfaces:
+            type: list
+            elements: str
+            description: Network interfaces that belong to the zone.

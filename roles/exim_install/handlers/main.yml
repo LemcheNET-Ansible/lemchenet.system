@@ -1,0 +1,7 @@
+---
+# Starting it also makes the real configuration from update-exim4.conf.conf.
+- name: Restart Exim
+  ansible.builtin.systemd_service:
+    name: exim4
+    state: restarted
+  become: true

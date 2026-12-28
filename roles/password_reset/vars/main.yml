@@ -1,0 +1,17 @@
+---
+password_reset_host: "{{ ansible_host | default(inventory_hostname) }}"
+password_reset_port: "{{ ansible_port | default(22) }}"
+# known_hosts has the port only when it is not 22.
+password_reset_known_host: >-
+  {{ password_reset_host if password_reset_port | int == 22
+     else '[' ~ password_reset_host ~ ']:' ~ password_reset_port }}
+# Only a new connection with a password. An open connection or a key would skip the question.
+password_reset_ssh: >-
+  ssh -tt -p {{ password_reset_port }} -o ControlPath=none -o PubkeyAuthentication=no
+  -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=accept-new
+  {{ password_reset_user }}@{{ password_reset_host }}
+# What to answer to each question. Ansible does not fill in variables in the keys of a dictionary that is
+# written as YAML.
+password_reset_login_prompt: (?i)('s|\)) password:\s*$
+password_reset_current_prompt: (?i)current (unix )?password:\s*$
+password_reset_new_prompt: (?i)new password:\s*$

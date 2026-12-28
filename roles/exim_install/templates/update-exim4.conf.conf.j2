@@ -1,0 +1,19 @@
+# Managed by Ansible, role lemchenet.system.exim_install. See update-exim4.conf(8).
+dc_eximconfig_configtype='{{ exim_install_type }}'
+{% if exim_install_type == 'internet' %}
+dc_other_hostnames='{{ exim_install_domains | join(':') }}'
+dc_local_interfaces=''
+{% else %}
+dc_other_hostnames='{{ exim_install_mailname }}'
+dc_local_interfaces='127.0.0.1 ; ::1'
+{% endif %}
+dc_readhost='{{ exim_install_mailname if exim_install_type == 'satellite' else '' }}'
+dc_relay_domains=''
+dc_minimaldns='false'
+dc_relay_nets=''
+dc_smarthost='{{ exim_install_smarthost if exim_install_type == 'satellite' else '' }}'
+CFILEMODE='644'
+dc_use_split_config='false'
+dc_hide_mailname='{{ 'true' if exim_install_type == 'satellite' else '' }}'
+dc_mailname_in_oh='true'
+dc_localdelivery='mail_spool'

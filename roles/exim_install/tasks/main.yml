@@ -1,0 +1,74 @@
+---
+- name: Check that a satellite has a smarthost
+  ansible.builtin.assert:
+    that: exim_install_smarthost | length > 0
+    fail_msg: Set exim_install_smarthost
+  when: exim_install_type == 'satellite'
+
+- name: Install and configure Exim
+  become: true
+  block:
+    - name: Install Exim
+      ansible.builtin.apt:
+        name: exim4
+        cache_valid_time: 3600
+        update_cache: true
+
+    - name: Use the certificate
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "/etc/exim4/{{ item.dest }}"
+        remote_src: true
+        owner: root
+        group: Debian-exim
+        mode: "0640"
+      loop:
+        - {src: "{{ exim_install_certificate_key }}", dest: exim.key}
+        - {src: "{{ exim_install_certificate }}", dest: exim.crt}
+      loop_control:
+        label: "{{ item.dest }}"
+      when: exim_install_certificate | length > 0
+      notify: Restart Exim
+
+    - name: Offer encryption when there is a certificate
+      ansible.builtin.lineinfile:
+        path: /etc/exim4/exim4.conf.localmacros
+        line: MAIN_TLS_ENABLE = yes
+        create: true
+        owner: root
+        group: root
+        mode: "0644"
+        state: "{{ (exim_install_certificate | length > 0) | ternary('present', 'absent') }}"
+      notify: Restart Exim
+
+    - name: Write the configuration
+      ansible.builtin.template:
+        src: update-exim4.conf.conf.j2
+        dest: /etc/exim4/update-exim4.conf.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart Exim
+
+    - name: Set the mail name
+      ansible.builtin.copy:
+        content: "{{ exim_install_mailname }}\n"
+        dest: /etc/mailname
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart Exim
+
+    - name: Write the aliases
+      ansible.builtin.template:
+        src: aliases.j2
+        dest: /etc/aliases
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Enable and start Exim
+      ansible.builtin.systemd_service:
+        name: exim4
+        enabled: true
+        state: started

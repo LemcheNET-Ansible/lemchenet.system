@@ -1,0 +1,31 @@
+---
+- name: Configure the zones of firewalld
+  become: true
+  block:
+    - name: Check if firewalld is running
+      ansible.builtin.command: firewall-cmd --state
+      register: firewalld_configure_state
+      changed_when: false
+      failed_when: firewalld_configure_state.rc not in [0, 252]
+      check_mode: false
+
+    - name: Read what is missing
+      ansible.builtin.command:
+        argv: "{{ item.0 + ['--zone=' ~ item.1.zone, '--query-' ~ item.1.option ~ '=' ~ item.1.value] }}"
+      loop: "{{ firewalld_configure_commands | product(firewalld_configure_settings) }}"
+      loop_control:
+        label: "{{ item.0 | join(' ') }} {{ item.1.zone }} {{ item.1.option }} {{ item.1.value }}"
+      register: firewalld_configure_query
+      changed_when: false
+      failed_when: firewalld_configure_query.rc not in [0, 1]
+      check_mode: false
+
+    - name: Add it
+      ansible.builtin.command:
+        argv: >-
+          {{ item.item.0 + ['--zone=' ~ item.item.1.zone,
+             '--' ~ item.item.1.action ~ '-' ~ item.item.1.option ~ '=' ~ item.item.1.value] }}
+      loop: "{{ firewalld_configure_query.results | selectattr('rc', 'eq', 1) }}"
+      loop_control:
+        label: "{{ item._ansible_item_label }}"
+      changed_when: true

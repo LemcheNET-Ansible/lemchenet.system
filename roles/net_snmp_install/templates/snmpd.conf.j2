@@ -1,0 +1,11 @@
+# Managed by Ansible, role lemchenet.system.net_snmp_install.
+agentAddress udp:{{ net_snmp_install_address }}:161
+
+sysLocation {{ net_snmp_install_location }}
+sysContact {{ net_snmp_install_contact }}
+sysName {{ net_snmp_install_name }}
+
+{% for oid in net_snmp_install_view %}
+view ansible included {{ oid }}
+{% endfor %}
+rocommunity {{ net_snmp_install_community }} {{ net_snmp_install_client }} -V ansible

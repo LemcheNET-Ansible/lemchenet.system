@@ -1,0 +1,30 @@
+---
+argument_specs:
+  main:
+    short_description: Change a password over SSH, also when it has expired
+    description:
+      - Changes the password of a user, also when the host demands a new one at the first login, as a new
+        Ubuntu image does. Ansible itself cannot log in to such a host.
+      - Works from the control node, which needs the Python package C(pexpect) and C(ssh). Set
+        C(gather_facts) to V(false) in the play.
+      - Does nothing when the new password works already.
+      - Trusts the SSH key of a host it does not know.
+    options:
+      password_reset_user:
+        type: str
+        required: true
+        description: User whose password to change.
+      password_reset_old_password:
+        type: str
+        required: true
+        description: Password now.
+      password_reset_new_password:
+        type: str
+        required: true
+        description: Password to set. The host can refuse one that is short or like the old one.
+      password_reset_forget_host_key:
+        type: bool
+        default: false
+        description:
+          - Remove the SSH key of the host from C(known_hosts) on the control node first. Only use it for a
+            host you have just installed again, because it hides an attacker in between.
