@@ -1,0 +1,20 @@
+---
+argument_specs:
+  main:
+    short_description: Replace systemd-resolved with fixed DNS servers
+    description:
+      - Writes the DNS servers to C(/etc/resolv.conf), and stops and disables systemd-resolved. Use it for a
+        host that needs port 53 itself, such as a DNS server.
+      - Also keeps NetworkManager from changing the file. Other programs, such as a DHCP client, still can.
+      - The role C(lemchenet.system.systemd_resolved_enable) does the opposite.
+    options:
+      systemd_resolved_disable_servers:
+        type: list
+        elements: str
+        required: true
+        description: Addresses of the DNS servers. Programs use the first three.
+      systemd_resolved_disable_search:
+        type: list
+        elements: str
+        default: []
+        description: Domains to search for a name without a dot.

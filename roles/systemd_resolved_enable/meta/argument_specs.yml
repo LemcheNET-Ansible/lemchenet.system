@@ -1,0 +1,9 @@
+---
+argument_specs:
+  main:
+    short_description: Use systemd-resolved for DNS
+    description:
+      - Installs, enables and starts systemd-resolved, and lets C(/etc/resolv.conf) point to it.
+      - Undoes the role C(lemchenet.system.systemd_resolved_disable). It has no variables. The DNS servers
+        come from the network configuration of the host.
+    options: {}

@@ -1,0 +1,57 @@
+---
+- name: Forget the SSH host key
+  ansible.builtin.known_hosts:
+    name: "{{ password_reset_known_host }}"
+    state: absent
+  delegate_to: localhost
+  become: false
+  throttle: 1
+  when: password_reset_forget_host_key
+
+- name: Log in with the new password, which works when it is set already
+  ansible.builtin.expect: &log_in
+    command: "{{ password_reset_ssh }} true"
+    responses: "{{ {password_reset_login_prompt: password_reset_new_password} }}"
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  register: password_reset_before
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Change the password
+  when: password_reset_before.rc | default(1) != 0
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  block:
+    # When the password has expired, the host asks for a new one before it runs any command.
+    - name: Run passwd
+      ansible.builtin.expect:
+        command: "{{ password_reset_ssh }} passwd"
+        responses: >-
+          {{ {password_reset_login_prompt: password_reset_old_password,
+              password_reset_current_prompt: password_reset_old_password,
+              password_reset_new_prompt: password_reset_new_password} }}
+      changed_when: true
+      failed_when: false
+      no_log: true
+
+    - name: Log in with the new password
+      ansible.builtin.expect: *log_in
+      register: password_reset_after
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Check that the new password works
+      ansible.builtin.assert:
+        that: password_reset_after.rc | default(1) == 0
+        fail_msg: >-
+          Cannot log in to {{ password_reset_host }} as {{ password_reset_user }} with the new password.
+          Check that the control node has pexpect, that the SSH host key has not changed, that the old
+          password is right, and that the host accepts the new one.
+        quiet: true

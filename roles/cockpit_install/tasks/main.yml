@@ -1,0 +1,32 @@
+---
+- name: Install and configure Cockpit
+  become: true
+  block:
+    - name: Install Cockpit
+      ansible.builtin.apt:
+        name: "{{ cockpit_install_packages }}"
+        cache_valid_time: 3600
+        update_cache: true
+
+    # Cockpit uses the last certificate in the folder, in alphabetical order.
+    - name: Use the certificate
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "/etc/cockpit/ws-certs.d/{{ item.dest }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - {src: "{{ cockpit_install_certificate_key }}", dest: 99-host.key, mode: "0600"}
+        - {src: "{{ cockpit_install_certificate }}", dest: 99-host.crt, mode: "0644"}
+      loop_control:
+        label: "{{ item.dest }}"
+      when: cockpit_install_certificate | length > 0
+      notify: Stop Cockpit
+
+    - name: Enable Cockpit
+      ansible.builtin.systemd_service:
+        name: cockpit.socket
+        enabled: true
+        state: started

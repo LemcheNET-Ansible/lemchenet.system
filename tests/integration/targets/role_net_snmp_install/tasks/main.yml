@@ -1,0 +1,52 @@
+---
+- name: Apply the role
+  ansible.builtin.include_role:
+    name: lemchenet.system.net_snmp_install
+  vars:
+    net_snmp_install_community: role-test
+    net_snmp_install_location: Rack 1
+    net_snmp_install_contact: admin@example.com
+    net_snmp_install_name: host.example.com
+    net_snmp_install_view: [.1.3.6.1.2.1.1]
+
+- name: Restart snmpd now if the role asked for it
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the name, contact and location
+  ansible.builtin.command: >-
+    snmpget -v2c -c role-test -Oqv 127.0.0.1 .1.3.6.1.2.1.1.5.0 .1.3.6.1.2.1.1.4.0 .1.3.6.1.2.1.1.6.0
+  register: role_net_snmp_install_system
+  until: role_net_snmp_install_system is success
+  retries: 5
+  delay: 1
+  changed_when: false
+
+- name: Try what must not work
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - snmpget -v2c -c public -t 1 -r 0 127.0.0.1 .1.3.6.1.2.1.1.5.0
+    - snmpget -v2c -c role-test -Oqv 127.0.0.1 .1.3.6.1.2.1.2.1.0
+    - snmpset -v2c -c role-test -t 1 -r 0 127.0.0.1 .1.3.6.1.2.1.1.5.0 s changed
+  register: role_net_snmp_install_denied
+  changed_when: false
+  failed_when: false
+
+- name: Read the state of the service
+  ansible.builtin.systemd_service:
+    name: snmpd
+  register: role_net_snmp_install_service
+
+- name: Read the configuration file
+  ansible.builtin.stat:
+    path: /etc/snmp/snmpd.conf
+  register: role_net_snmp_install_file
+
+- name: Check the answers
+  ansible.builtin.assert:
+    that:
+      - role_net_snmp_install_system.stdout_lines == ['"host.example.com"', '"admin@example.com"', '"Rack 1"']
+      - role_net_snmp_install_denied.results[0].rc != 0
+      - role_net_snmp_install_denied.results[1].stdout is search('No Such Object')
+      - role_net_snmp_install_denied.results[2].rc != 0
+      - role_net_snmp_install_service.status.UnitFileState == 'enabled'
+      - role_net_snmp_install_file.stat.mode == '0640'

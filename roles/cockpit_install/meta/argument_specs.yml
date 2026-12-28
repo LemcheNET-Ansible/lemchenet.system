@@ -1,0 +1,27 @@
+---
+argument_specs:
+  main:
+    short_description: Install Cockpit, with your own certificate if you have one
+    description:
+      - Installs Cockpit, a web page to manage the host, on port 9090.
+      - Without a certificate, Cockpit makes one that browsers warn about.
+    options:
+      cockpit_install_packages:
+        type: list
+        elements: str
+        default:
+          - cockpit-bridge
+          - cockpit-doc
+          - cockpit-packagekit
+          - cockpit-storaged
+          - cockpit-system
+          - cockpit-ws
+        description: Packages to install. The list must contain C(cockpit-ws).
+      cockpit_install_certificate:
+        type: str
+        default: ""
+        description: Path on the host of the certificate, in PEM format. Needs O(cockpit_install_certificate_key).
+      cockpit_install_certificate_key:
+        type: str
+        default: ""
+        description: Path on the host of the private key of the certificate.

@@ -1,0 +1,44 @@
+---
+argument_specs:
+  main:
+    short_description: Install Exim and choose where mail goes
+    description:
+      - Installs the mail server Exim. With its defaults it only delivers mail on the host itself.
+    options:
+      exim_install_type:
+        type: str
+        default: local
+        choices: [local, satellite, internet]
+        description:
+          - V(local) delivers mail only on the host.
+          - V(satellite) sends all mail to O(exim_install_smarthost).
+          - V(internet) receives mail for O(exim_install_domains) on every interface, and sends mail straight
+            to its destination.
+      exim_install_smarthost:
+        type: str
+        default: ""
+        description: Mail server that a satellite sends mail to. Required for V(satellite).
+      exim_install_domains:
+        type: list
+        elements: str
+        default: []
+        description: Domains, besides O(exim_install_mailname), that V(internet) receives mail for.
+      exim_install_mailname:
+        type: str
+        description: Domain in the address of mail from this host. The default is the full name of the host.
+      exim_install_aliases:
+        type: dict
+        default: {}
+        description:
+          - Names and the list of addresses that get their mail. Set C(root) to read the messages of the
+            system. This replaces C(/etc/aliases), but keeps the standard names such as C(postmaster).
+      exim_install_certificate:
+        type: str
+        default: ""
+        description:
+          - Path on the host of the certificate to offer encryption with, in PEM format. Needs
+            O(exim_install_certificate_key).
+      exim_install_certificate_key:
+        type: str
+        default: ""
+        description: Path on the host of the private key of the certificate.

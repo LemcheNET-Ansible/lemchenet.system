@@ -1,0 +1,50 @@
+---
+- name: Apply the role with its defaults
+  ansible.builtin.include_role:
+    name: lemchenet.system.cockpit_install
+
+- name: Create a certificate
+  ansible.builtin.command:
+    cmd: >-
+      openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=cockpit.example.com
+      -keyout /root/cockpit_test.key -out /root/cockpit_test.crt
+    creates: /root/cockpit_test.crt
+
+- name: Apply the role with the certificate
+  ansible.builtin.include_role:
+    name: lemchenet.system.cockpit_install
+  vars:
+    cockpit_install_certificate: /root/cockpit_test.crt
+    cockpit_install_certificate_key: /root/cockpit_test.key
+
+- name: Run the handlers now
+  ansible.builtin.meta: flush_handlers
+
+# The service itself cannot run in the test container. This is the program that chooses its certificate.
+- name: Ask Cockpit which certificate it uses
+  ansible.builtin.command: /usr/lib/cockpit/cockpit-certificate-ensure --check
+  register: role_cockpit_install_certificate
+  changed_when: false
+
+- name: Read the private key
+  ansible.builtin.stat:
+    path: /etc/cockpit/ws-certs.d/99-host.key
+  register: role_cockpit_install_key
+
+- name: Read the state of the socket
+  ansible.builtin.systemd_service:
+    name: cockpit.socket
+  register: role_cockpit_install_socket
+
+- name: Check the certificate and the socket
+  ansible.builtin.assert:
+    that:
+      - role_cockpit_install_certificate.stdout is search('/etc/cockpit/ws-certs.d/99-host.crt')
+      - role_cockpit_install_key.stat.mode == '0600'
+      - role_cockpit_install_socket.status.ActiveState == 'active'
+      - role_cockpit_install_socket.status.UnitFileState == 'enabled'
+
+- name: Wait for the port of Cockpit
+  ansible.builtin.wait_for:
+    port: 9090
+    timeout: 10

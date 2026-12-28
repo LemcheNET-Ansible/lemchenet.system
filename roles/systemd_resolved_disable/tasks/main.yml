@@ -1,0 +1,38 @@
+---
+- name: Replace systemd-resolved with fixed DNS servers
+  become: true
+  block:
+    - name: Read the packages
+      ansible.builtin.package_facts:
+
+    - name: Read the services
+      ansible.builtin.service_facts:
+
+    - name: Keep NetworkManager from changing resolv.conf
+      ansible.builtin.copy:
+        content: |
+          [main]
+          dns=none
+        dest: /etc/NetworkManager/conf.d/disable-systemd-resolved.conf
+        owner: root
+        group: root
+        mode: "0644"
+      when: "'network-manager' in ansible_facts.packages"
+      notify: Reload NetworkManager
+
+    # This also replaces the link to systemd-resolved, so the host always has a working file.
+    - name: Write resolv.conf
+      ansible.builtin.template:
+        src: resolv.conf.j2
+        dest: "{{ systemd_resolved_disable_file }}"
+        follow: false
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Stop and disable systemd-resolved
+      ansible.builtin.systemd_service:
+        name: systemd-resolved
+        enabled: false
+        state: stopped
+      when: "'systemd-resolved.service' in ansible_facts.services"

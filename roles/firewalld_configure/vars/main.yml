@@ -1,0 +1,18 @@
+---
+# A running firewalld is changed now and for the next start. Otherwise only its files are changed.
+firewalld_configure_commands: >-
+  {{ [['firewall-cmd'], ['firewall-cmd', '--permanent']] if firewalld_configure_state.rc == 0
+     else [['firewall-offline-cmd']] }}
+# One item for each setting. An interface or network moves from its old zone.
+firewalld_configure_settings: >-
+  {%- set settings = [] -%}
+  {%- for zone in firewalld_configure_zones -%}
+  {%- for key, option, action in [
+        ('services', 'service', 'add'), ('ports', 'port', 'add'), ('icmp_blocks', 'icmp-block', 'add'),
+        ('sources', 'source', 'change'), ('interfaces', 'interface', 'change')] -%}
+  {%- for value in zone[key] | default([]) -%}
+  {%- set _ = settings.append({'zone': zone.name, 'option': option, 'action': action, 'value': value}) -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ settings }}

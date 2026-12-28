@@ -1,0 +1,118 @@
+---
+- name: Create a user who gets the mail for root
+  ansible.builtin.user:
+    name: postreader
+
+- name: Apply the role as a mail server for the host itself
+  ansible.builtin.include_role:
+    name: lemchenet.system.exim_install
+  vars:
+    exim_install_mailname: host.example.com
+    exim_install_aliases:
+      root: [postreader]
+
+- name: Restart Exim now if the role asked for it
+  ansible.builtin.meta: flush_handlers
+
+- name: Send a message to webmaster, whose mail goes to root
+  ansible.builtin.command:
+    cmd: sendmail webmaster
+    stdin: "Subject: role test\n\nhello"
+  changed_when: false
+
+- name: Read the mailbox
+  ansible.builtin.command: cat /var/mail/postreader
+  register: role_exim_install_mail
+  until: role_exim_install_mail is success
+  retries: 10
+  delay: 1
+  changed_when: false
+
+- name: Ask where mail to another domain goes
+  ansible.builtin.command: exim4 -bt someone@example.net
+  register: role_exim_install_local
+  changed_when: false
+  failed_when: false
+
+- name: Create a certificate
+  ansible.builtin.command:
+    cmd: >-
+      openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=mail.example.com
+      -keyout /root/exim_test.key -out /root/exim_test.crt
+    creates: /root/exim_test.crt
+
+- name: Apply the role as a mail server for a domain
+  ansible.builtin.include_role:
+    name: lemchenet.system.exim_install
+  vars:
+    exim_install_type: internet
+    exim_install_mailname: mail.example.com
+    exim_install_domains: [example.com]
+    exim_install_certificate: /root/exim_test.crt
+    exim_install_certificate_key: /root/exim_test.key
+    exim_install_aliases:
+      root: [postreader]
+
+- name: Restart Exim now if the role asked for it
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the certificate Exim offers on the address other hosts use
+  ansible.builtin.command:
+    cmd: openssl s_client -starttls smtp -connect {{ ansible_facts.default_ipv4.address }}:25
+    stdin: QUIT
+  register: role_exim_install_tls
+  until: role_exim_install_tls is success
+  retries: 10
+  delay: 1
+  changed_when: false
+
+- name: Ask where mail to the domain goes
+  ansible.builtin.command: exim4 -bt postreader@example.com
+  register: role_exim_install_internet
+  changed_when: false
+
+- name: Apply the role as a satellite
+  ansible.builtin.include_role:
+    name: lemchenet.system.exim_install
+  vars:
+    exim_install_type: satellite
+    exim_install_mailname: host.example.com
+    exim_install_smarthost: 192.0.2.25
+
+- name: Restart Exim now if the role asked for it
+  ansible.builtin.meta: flush_handlers
+
+- name: Ask where mail to another domain goes
+  ansible.builtin.command: exim4 -bt someone@example.net
+  register: role_exim_install_satellite
+  changed_when: false
+
+- name: Read the addresses Exim listens on
+  ansible.builtin.command: ss -Hltn 'sport = :25'
+  register: role_exim_install_listen
+  changed_when: false
+
+- name: Read the encryption Exim offers without a certificate
+  ansible.builtin.command: exim4 -bP macro MAIN_TLS_ENABLE
+  register: role_exim_install_macro
+  changed_when: false
+  failed_when: false
+
+- name: Read the state of the service
+  ansible.builtin.systemd_service:
+    name: exim4
+  register: role_exim_install_service
+
+- name: Check the mail
+  ansible.builtin.assert:
+    that:
+      - role_exim_install_mail.stdout is search('Subject. role test')
+      - role_exim_install_mail.stdout is search('host.example.com')
+      - role_exim_install_local.rc != 0
+      - role_exim_install_tls.stdout is search('subject=CN ?= ?mail.example.com')
+      - role_exim_install_internet.stdout is search('router = local_user')
+      - role_exim_install_satellite.stdout is search('192.0.2.25')
+      - role_exim_install_listen.stdout_lines | reject('search', ' (127.0.0.1|\[::1\]):25 ') | length == 0
+      - role_exim_install_listen.stdout_lines | length > 0
+      - role_exim_install_macro.stdout is not search('yes')
+      - role_exim_install_service.status.UnitFileState in ['enabled', 'generated']

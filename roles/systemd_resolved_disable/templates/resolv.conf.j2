@@ -1,0 +1,7 @@
+# Managed by Ansible, role lemchenet.system.systemd_resolved_disable.
+{% for server in systemd_resolved_disable_servers %}
+nameserver {{ server }}
+{% endfor %}
+{% if systemd_resolved_disable_search %}
+search {{ systemd_resolved_disable_search | join(' ') }}
+{% endif %}
