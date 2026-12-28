@@ -1,0 +1,15 @@
+---
+- name: Install and start firewalld
+  become: true
+  block:
+    - name: Install firewalld
+      ansible.builtin.apt:
+        name: firewalld
+        cache_valid_time: 3600
+        update_cache: true
+
+    - name: Enable and start firewalld
+      ansible.builtin.systemd_service:
+        name: firewalld
+        enabled: true
+        state: started

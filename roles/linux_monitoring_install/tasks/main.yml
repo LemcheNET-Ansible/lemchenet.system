@@ -1,0 +1,23 @@
+---
+- name: Install and configure monitoring tools
+  become: true
+  block:
+    - name: Install monitoring packages
+      ansible.builtin.apt:
+        name: "{{ linux_monitoring_install_packages }}"
+        cache_valid_time: 3600
+        update_cache: true
+
+    - name: Enable sysstat
+      ansible.builtin.lineinfile:
+        path: /etc/default/sysstat
+        regexp: ^ENABLED=
+        line: ENABLED="true"
+
+    - name: Set the start screen and alias for nmon
+      ansible.builtin.copy:
+        src: nmon.sh
+        dest: /etc/profile.d/nmon.sh
+        owner: root
+        group: root
+        mode: "0644"

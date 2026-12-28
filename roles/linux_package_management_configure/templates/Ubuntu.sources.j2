@@ -1,0 +1,21 @@
+# Managed by Ansible (role lemchenet.system.linux_package_management_configure).
+{% set prefix = linux_package_management_configure_region ~ '.' if linux_package_management_configure_region else '' %}
+{% set release = ansible_facts['distribution_release'] %}
+{% if ansible_facts['architecture'] == 'x86_64' %}
+{%   set main = 'http://' ~ prefix ~ 'archive.ubuntu.com/ubuntu/' %}
+{%   set security = 'http://security.ubuntu.com/ubuntu/' %}
+{% else %}
+{%   set main = 'http://' ~ prefix ~ 'ports.ubuntu.com/ubuntu-ports/' %}
+{%   set security = main %}
+{% endif %}
+Types: deb
+URIs: {{ main }}
+Suites: {{ release }} {{ release }}-updates {{ release }}-backports
+Components: main universe restricted multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: {{ security }}
+Suites: {{ release }}-security
+Components: main universe restricted multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg

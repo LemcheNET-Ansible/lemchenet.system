@@ -1,0 +1,11 @@
+---
+argument_specs:
+  main:
+    short_description: Set a coloured prompt and aliases for Bash
+    description:
+      - Adds a coloured prompt, red for root and green for other users, and the aliases C(ll), C(la) and
+        C(l) to login shells of all users.
+      - Turns on the coloured prompt in C(~/.bashrc) of the user Ansible connects as, and loads the
+        prompt in root's C(~/.profile).
+      - It has no variables. Other shells than Bash are not changed.
+    options: {}

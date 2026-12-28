@@ -1,0 +1,27 @@
+---
+argument_specs:
+  main:
+    short_description: Set the APT package sources and automatic upgrades
+    description:
+      - Replaces C(/etc/apt/sources.list) and the sources file of the distribution in
+        C(/etc/apt/sources.list.d) with the official Ubuntu or Debian repositories. Other files there
+        stay as they are.
+      - Sets automatic upgrades in C(/etc/apt/apt.conf.d/20auto-upgrades).
+      - Updates the APT cache when the sources change. It does that by running all handlers that are
+        waiting, also those of other roles.
+      - Debian must be version 12 or later.
+    options:
+      linux_package_management_configure_region:
+        type: str
+        default: ""
+        description:
+          - Country code of the mirror to use, such as V(us). When empty, the main server is used.
+          - Security updates never come from a mirror in a country, except for Ubuntu on other
+            architectures than x86_64.
+      linux_package_management_configure_unattended_upgrades:
+        type: bool
+        default: true
+        description:
+          - Whether APT updates its cache and installs upgrades every day.
+          - Installing them also needs the package C(unattended-upgrades), which this role does not
+            install.

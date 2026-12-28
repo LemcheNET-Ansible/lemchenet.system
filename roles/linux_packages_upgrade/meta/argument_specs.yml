@@ -1,0 +1,14 @@
+---
+argument_specs:
+  main:
+    short_description: Upgrade every package, and reboot if needed
+    description:
+      - Upgrades every package with APT, also when that installs or removes others. Removes packages
+        that nothing needs any more, with their configuration, and old package files.
+      - When something was upgraded and Ubuntu or Debian then asks for a reboot, it reboots the host at
+        the end of the play. Use C(serial) in the play to reboot one host at a time.
+    options:
+      linux_packages_upgrade_reboot:
+        type: bool
+        default: true
+        description: Whether to reboot the host when an upgrade needs it.

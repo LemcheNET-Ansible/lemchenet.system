@@ -1,0 +1,15 @@
+---
+- name: Check if a reboot is required
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: linux_packages_upgrade_reboot_required
+  listen: Reboot if an upgrade needs it
+
+- name: Reboot after the upgrade
+  ansible.builtin.reboot:
+    msg: Rebooting after an upgrade
+  become: true
+  when:
+    - linux_packages_upgrade_reboot
+    - linux_packages_upgrade_reboot_required.stat.exists
+  listen: Reboot if an upgrade needs it
