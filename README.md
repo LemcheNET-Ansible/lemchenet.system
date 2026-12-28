@@ -34,6 +34,7 @@ ansible-galaxy collection install -r requirements.yml
 | `exim_install` | Installs Exim, for mail on the host itself, through a smarthost, or for a domain | `exim_install_type`, `exim_install_smarthost`, `exim_install_domains`, `exim_install_mailname`, `exim_install_aliases`, `exim_install_certificate`, `exim_install_certificate_key` |
 | `firewalld_configure` | Assigns interfaces and networks to zones of firewalld, and allows services and ports | `firewalld_configure_zones` |
 | `firewalld_install` | Installs firewalld, starts it and enables it at boot | None |
+| `linux_certificates_install` | Installs CA certificates, and certificates with their private keys | `linux_certificates_install_ca_certificates`, `linux_certificates_install_certificates` |
 | `linux_configure` | Installs basic packages, and sets the editor, keyboard, time zone and kernel settings if you ask for it | `linux_configure_packages`, `linux_configure_extra_packages`, `linux_configure_undesired_packages`, `linux_configure_editor`, `linux_configure_keyboard_layout`, `linux_configure_timezone`, `linux_configure_sysctl` |
 | `linux_monitoring_install` | Installs monitoring tools such as sysstat and nmon | `linux_monitoring_install_packages` |
 | `linux_package_management_configure` | Sets the APT package sources and automatic upgrades | `linux_package_management_configure_region`, `linux_package_management_configure_unattended_upgrades` |

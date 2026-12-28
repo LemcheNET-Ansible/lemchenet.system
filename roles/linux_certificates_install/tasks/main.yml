@@ -1,0 +1,34 @@
+---
+- name: Install packages and CA certificates
+  become: true
+  block:
+    - name: Install packages
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - openssl
+          - python3-certifi
+          - ssl-cert
+        cache_valid_time: 3600
+        update_cache: true
+
+    - name: Install the CA certificates
+      ansible.builtin.copy:
+        content: "{{ item.certificate | trim }}\n"
+        dest: "/usr/local/share/ca-certificates/{{ item.name }}.crt"
+        owner: root
+        group: root
+        mode: "0644"
+        validate: openssl x509 -noout -in %s
+      loop: "{{ linux_certificates_install_ca_certificates }}"
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Update the CA certificates
+
+- name: Install each certificate
+  ansible.builtin.include_tasks: certificate.yml
+  loop: "{{ linux_certificates_install_certificates }}"
+  loop_control:
+    loop_var: linux_certificates_install_item
+    label: "{{ linux_certificates_install_item.name }}"
+  no_log: true
