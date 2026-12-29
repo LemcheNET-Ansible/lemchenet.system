@@ -11,10 +11,12 @@ Roles and plugins for basic Linux system configuration
 
 ## Install
 
+It is not on Ansible Galaxy yet. Put it in `requirements.yml`. It needs no other collection, so nothing
+has to come from Galaxy:
+
 ```yaml
-# requirements.yml
 collections:
-  - name: git+https://github.com/LemcheNET-Ansible/lemchenet.system.git
+  - name: https://github.com/LemcheNET-Ansible/lemchenet.system.git
     type: git
     version: v0.3.1  # a release tag
 ```
@@ -22,6 +24,8 @@ collections:
 ```bash
 ansible-galaxy collection install -r requirements.yml
 ```
+
+It needs ansible-core 2.20 or later. The roles are made for Ubuntu 24.04; Status says what else was tried.
 
 ## Content
 
@@ -75,8 +79,13 @@ result.
 `linux_package_management_configure` was also applied once by hand in Debian 12 and 13 containers, and
 `user_rename` renamed the user Ansible was connected as over SSH.
 
-Not tested: other Ubuntu versions, the other roles on Debian, a real host, other architectures than
-x86_64, traffic through a proxy, and the reboot after an upgrade. The test container cannot run
+On 28 December 2026, version 0.2.0 was applied to two real hosts with Ubuntu 24.04 on ARM (aarch64),
+without errors: `firewalld_configure`, `firewalld_install`, `linux_configure`, `linux_monitoring_install`,
+`linux_packages_upgrade`, `linux_shell_configure`, `linux_users_create`, `net_snmp_install`,
+`ntpsec_install`, `rsyslog_install` and `systemd_timesyncd_install`.
+
+Not tested: other Ubuntu versions, the other roles on Debian or on a real host, traffic through a proxy,
+and the reboot after an upgrade. The test container cannot run
 systemd-timesyncd, firewalld, systemd-resolved and the web service of Cockpit, set the clock, change
 kernel settings, or replace `/etc/resolv.conf`. Those tests check that the role starts the service, runs
 the right command or writes the right file, not that the clock is right, traffic is blocked or let
