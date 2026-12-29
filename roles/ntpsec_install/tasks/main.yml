@@ -16,6 +16,11 @@
         path: /etc/default/ntpsec-ntpdate
         regexp: "^{{ item.key }}="
         line: '{{ item.key }}="{{ item.value }}"'
+        # The package brings the file, but check mode does not install it.
+        create: true
+        owner: root
+        group: root
+        mode: "0644"
       loop:
         - {key: NTPDATE_USE_NTP_CONF, value: "no"}
         - {key: NTPSERVERS, value: "{{ ntpsec_install_server }}"}
@@ -31,7 +36,11 @@
       check_mode: false
 
     - name: Set the clock from the control node when it is more than a minute wrong
-      ansible.builtin.command: "date --set=@{{ now(fmt='%s') }}"
+      ansible.builtin.command:
+        argv: [date, "--set=@{{ now(fmt='%s') }}"]
+        # Always there. With it, check mode reports the change instead of skipping the task.
+        removes: /
+      register: ntpsec_install_clock_change
       when: (now(fmt='%s') | int - ntpsec_install_clock.stdout | int) | abs > 60
       changed_when: true
 

@@ -27,6 +27,9 @@
         - name: Change the default editor
           ansible.builtin.command:
             argv: [update-alternatives, --set, editor, "{{ linux_configure_editor }}"]
+            # Always there. With it, check mode reports the change instead of skipping the task.
+            removes: /
+          register: linux_configure_editor_change
           when: >-
             'Status: manual' not in linux_configure_editor_query.stdout_lines
             or 'Value: ' ~ linux_configure_editor not in linux_configure_editor_query.stdout_lines

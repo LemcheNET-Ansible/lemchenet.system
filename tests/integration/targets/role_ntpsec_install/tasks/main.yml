@@ -3,6 +3,11 @@
 # role asks for instead.
 - name: Test the role, then remove the recording programs
   block:
+    - name: Install what check mode needs, which every Ubuntu server has
+      ansible.builtin.apt:
+        name: python3-apt
+        update_cache: true
+
     - name: Record calls that set the clock, and be an hour behind
       ansible.builtin.copy:
         content: |
@@ -29,6 +34,23 @@
         content: "3600"
         dest: /root/clock_behind
         mode: "0644"
+
+    - name: Apply the role in check mode
+      ansible.builtin.include_role:
+        name: lemchenet.system.ntpsec_install
+        apply:
+          check_mode: true
+
+    - name: Look for calls
+      ansible.builtin.stat:
+        path: /root/clock_calls
+      register: role_ntpsec_install_check
+
+    - name: Check that check mode reported the wrong clock and did not set it
+      ansible.builtin.assert:
+        that:
+          - ntpsec_install_clock_change is changed
+          - not role_ntpsec_install_check.stat.exists
 
     - name: Apply the role
       ansible.builtin.include_role:

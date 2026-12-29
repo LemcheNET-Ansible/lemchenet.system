@@ -4,6 +4,16 @@ lemchenet.system Release Notes
 
 .. contents:: Topics
 
+v0.3.1
+======
+
+Bugfixes
+--------
+
+- firewalld_configure role - show the zone and setting of each change. ansible-core 2.22 no longer accepts the old label, and showed a warning and the whole result.
+- firewalld_configure, linux_configure, ntpsec_install roles - report in check mode that a firewall setting, the default editor or the clock would change. The tasks were skipped, so it looked as if nothing would.
+- ntpsec_install role - work in check mode on a new host, where the package has not brought its settings file yet.
+
 v0.3.0
 ======
 

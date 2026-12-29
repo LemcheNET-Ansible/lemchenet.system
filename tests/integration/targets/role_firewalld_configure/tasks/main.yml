@@ -59,6 +59,25 @@
         dest: /usr/local/bin/firewall-cmd
         mode: "0755"
 
+    - name: Apply the role in check mode
+      ansible.builtin.include_role:
+        name: lemchenet.system.firewalld_configure
+        apply:
+          check_mode: true
+      vars:
+        firewalld_configure_zones: *zones
+
+    - name: Look for changes
+      ansible.builtin.stat:
+        path: /root/firewall_calls
+      register: role_firewalld_configure_check
+
+    - name: Check that check mode reported both changes and made none
+      ansible.builtin.assert:
+        that:
+          - firewalld_configure_added.results | map(attribute='changed') == [true, true]
+          - not role_firewalld_configure_check.stat.exists
+
     - name: Apply the role
       ansible.builtin.include_role:
         name: lemchenet.system.firewalld_configure

@@ -16,7 +16,7 @@ Roles and plugins for basic Linux system configuration
 collections:
   - name: git+https://github.com/LemcheNET-Ansible/lemchenet.system.git
     type: git
-    version: v0.3.0  # a release tag
+    version: v0.3.1  # a release tag
 ```
 
 ```bash
@@ -66,9 +66,9 @@ ansible-galaxy collection install -r requirements.yml
 
 ## Status
 
-Version 0.2.0 added every role in the table, except the `pip` and `systemd_timesyncd` roles, which came with 0.1.0. Version 0.3.0 lets a log receiver also send its own logs.
+Version 0.2.0 added every role in the table, except the `pip` and `systemd_timesyncd` roles, which came with 0.1.0. Version 0.3.0 lets a log receiver also send its own logs. Version 0.3.1 corrects what `--check` shows.
 
-Tested on 28 December 2026: `make test` with ansible-core 2.22.1 and the oldest supported version,
+Tested on 29 December 2026: `make test` with ansible-core 2.22.1 and the oldest supported version,
 2.20, and `make integration`, which applies each role in an Ubuntu 24.04 container and checks the
 result.
 

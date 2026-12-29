@@ -35,6 +35,25 @@
     name: systemd-sysctl
   register: role_linux_configure_sysctl_before
 
+- name: Choose another editor in check mode
+  ansible.builtin.include_role:
+    name: lemchenet.system.linux_configure
+    apply:
+      check_mode: true
+  vars:
+    linux_configure_editor: /bin/nano
+
+- name: Read the editor
+  ansible.builtin.command: readlink -f /usr/bin/editor
+  register: role_linux_configure_editor
+  changed_when: false
+
+- name: Check that check mode reported the change and did not make it
+  ansible.builtin.assert:
+    that:
+      - linux_configure_editor_change is changed
+      - role_linux_configure_editor.stdout == role_linux_configure_before.stdout_lines[2]
+
 - name: Apply the role with every variable
   ansible.builtin.include_role:
     name: lemchenet.system.linux_configure
