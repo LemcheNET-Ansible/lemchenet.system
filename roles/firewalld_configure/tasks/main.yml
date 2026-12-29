@@ -25,7 +25,10 @@
         argv: >-
           {{ item.item.0 + ['--zone=' ~ item.item.1.zone,
              '--' ~ item.item.1.action ~ '-' ~ item.item.1.option ~ '=' ~ item.item.1.value] }}
+        # Always there. With it, check mode reports the change instead of skipping the task.
+        removes: /
       loop: "{{ firewalld_configure_query.results | selectattr('rc', 'eq', 1) }}"
       loop_control:
-        label: "{{ item._ansible_item_label }}"
+        label: "{{ item.item.0 | join(' ') }} {{ item.item.1.zone }} {{ item.item.1.option }} {{ item.item.1.value }}"
+      register: firewalld_configure_added
       changed_when: true
